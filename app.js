@@ -16,6 +16,7 @@ let prefs = loadPrefs();
 let wakeLock = null;
 let audioCtx = null;
 let alarmIntervalId = null;
+let lastLayoutKey = '';
 
 const el = {
   setupView: document.getElementById('setup-view'),
@@ -31,6 +32,7 @@ const el = {
   pauseIcon: document.getElementById('pause-icon'),
   cancelBtn: document.getElementById('cancel-btn'),
   timerLabel: document.getElementById('timer-label'),
+  timerDigitsSvg: document.getElementById('timer-digits-svg'),
   timerDigits: document.getElementById('timer-digits'),
 };
 
@@ -231,6 +233,40 @@ function cancelAndExit() {
 }
 
 // =========================================================
+// SVG DIGIT VIEWBOX SYNC (Zero jitter, Retina-crisp)
+// =========================================================
+
+function syncDigitSvgLayout(text, hasHours) {
+  const isLandscape = window.matchMedia('(orientation: landscape)').matches;
+  const len = text.length;
+  const key = `${len}-${hasHours ? 1 : 0}-${isLandscape ? 'L' : 'P'}`;
+  if (key === lastLayoutKey) return;
+  lastLayoutKey = key;
+
+  let width = 470;
+  if (hasHours) {
+    width = len >= 8 ? 780 : 680;
+  } else if (len <= 4) {
+    width = 376;
+  }
+
+  el.timerDigitsSvg.setAttribute('viewBox', `0 0 ${width} 164`);
+  el.timerDigitsSvg.setAttribute(
+    'preserveAspectRatio',
+    isLandscape ? 'xMaxYMax meet' : 'xMidYMid meet'
+  );
+  el.timerDigitsSvg.classList.toggle('is-hours', hasHours);
+
+  if (isLandscape) {
+    el.timerDigits.setAttribute('x', String(width - 6));
+    el.timerDigits.setAttribute('text-anchor', 'end');
+  } else {
+    el.timerDigits.setAttribute('x', String(width / 2));
+    el.timerDigits.setAttribute('text-anchor', 'middle');
+  }
+}
+
+// =========================================================
 // RENDER LOOP
 // =========================================================
 
@@ -252,8 +288,11 @@ function render(nowMs) {
   const formatted = formatRemaining(remainingMs);
   const elapsed = computeElapsedProgress(remainingMs, timerState.durationMs);
 
-  el.timerDigits.textContent = formatted.text;
-  el.timerDigits.classList.toggle('is-hours', formatted.hasHours);
+  syncDigitSvgLayout(formatted.text, formatted.hasHours);
+  if (el.timerDigits.textContent !== formatted.text) {
+    el.timerDigits.textContent = formatted.text;
+    el.timerDigitsSvg.setAttribute('aria-label', formatted.text);
+  }
   el.progressFill.style.setProperty('--progress', elapsed.toFixed(5));
 
   const isRunning = timerState.status === 'running';
@@ -339,6 +378,10 @@ function bindEvents() {
   });
 
   document.addEventListener('visibilitychange', syncWakeLock);
+  window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
+    lastLayoutKey = '';
+    render(Date.now());
+  });
 }
 
 function registerServiceWorker() {

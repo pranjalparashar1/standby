@@ -81,10 +81,25 @@
         </button>
       </div>
 
-      <!-- Right-aligned label + sharp San Francisco numerals -->
+      <!-- Right-aligned rounded glass label + subtly rounded San Francisco numerals -->
       <div class="timer-readout" aria-live="off">
         <div id="timer-label" class="timer-label">Timer</div>
-        <div id="timer-digits" class="timer-digits">25:00</div>
+        <svg
+          id="timer-digits-svg"
+          class="timer-digits-svg"
+          viewBox="0 0 470 164"
+          preserveAspectRatio="xMidYMid meet"
+          role="img"
+          aria-label="25:00"
+        >
+          <text
+            id="timer-digits"
+            class="timer-digits-text"
+            x="235"
+            y="142"
+            text-anchor="middle"
+          >25:00</text>
+        </svg>
       </div>
     </div>
   </section>
