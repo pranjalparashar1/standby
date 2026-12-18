@@ -39,8 +39,8 @@
   --font-digits: var(--font-ui);
 
   --ease-calm: cubic-bezier(0.25, 0.1, 0.25, 1);
-  --ease-slide: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-look: 260ms;
+  --ease-slide: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-look: 420ms;
 
   --shift-x: 0px;
   --shift-y: 0px;
@@ -89,7 +89,7 @@
   --btn-icon: #f2efe9;
   --btn-fill-icon: #f2efe9;
   --digits-weight: 700;
-  --digits-tracking: -0.05em;
+  --digits-tracking: 0.015em;
   --digits-stroke: 0;
   --label-transform: uppercase;
   --label-tracking: 0.12em;
@@ -287,8 +287,7 @@ body {
     box-shadow var(--dur-look) var(--ease-calm);
 }
 
-.look-picker::before {
-  content: "";
+.look-thumb {
   position: absolute;
   top: 4px;
   bottom: 4px;
@@ -296,16 +295,19 @@ body {
   width: calc((100% - 8px) / 3);
   border-radius: 8px;
   background: var(--segment);
+  pointer-events: none;
   transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   will-change: transform;
-  transition: transform 280ms var(--ease-slide),
+  transition: transform var(--dur-look) var(--ease-slide),
     background-color var(--dur-look) var(--ease-calm),
     border-radius var(--dur-look) var(--ease-calm);
 }
-.look-picker:has(input[value="night"]:checked)::before {
+.look-night .look-thumb {
   transform: translate3d(100%, 0, 0);
 }
-.look-picker:has(input[value="retro"]:checked)::before {
+.look-retro .look-thumb {
   transform: translate3d(200%, 0, 0);
 }
 
@@ -344,7 +346,7 @@ body {
 .look-retro .look-picker {
   border-radius: 4px;
 }
-.look-retro .look-picker::before,
+.look-retro .look-thumb,
 .look-retro .look-option span {
   border-radius: 2px;
 }
@@ -626,7 +628,7 @@ body {
   .picker-unit,
   .start-btn,
   .look-picker,
-  .look-picker::before,
+  .look-thumb,
   .look-option span,
   .daily-summary,
   .timer-stage {
