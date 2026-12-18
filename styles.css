@@ -1,7 +1,7 @@
 /* =========================================================
    StandBy — Pure OLED Split-Color Timer
-   Modes: Standard (iPhone StandBy), Night Mode (Red OLED),
-   and Retro Mode (Montreal Swiss-International Print).
+   Exact iPhone StandBy colors, proportions, and sweep.
+   Modes: Standard, Night Mode (Red OLED), Retro Mode (Montreal).
    ========================================================= */
 
 :root {
@@ -10,15 +10,15 @@
   --text: #ffffff;
   --text-muted: rgba(235, 235, 245, 0.55);
 
-  /* Standard iPhone StandBy golden-amber palette */
-  --fill-bg: #ffc400;
+  /* Exact iPhone StandBy rich golden-amber palette */
+  --fill-bg: #ffbe00;
   --dark-label: #8e8e93;
-  --fill-label: #c26b00;
+  --fill-label: #cc6d00;
   --dark-digits: #ffffff;
   --fill-digits: #000000;
 
   --btn-dark-bg: rgba(58, 58, 60, 0.72);
-  --btn-fill-bg: rgba(255, 149, 0, 0.58);
+  --btn-fill-bg: #ffa000;
   --btn-icon: #ffffff;
   --btn-fill-icon: #ffffff;
 
@@ -120,7 +120,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 28px;
+  gap: 26px;
 }
 
 .picker-row {
@@ -231,6 +231,34 @@ body.retro-mode .mode-option input[type="checkbox"] {
   accent-color: #d93829;
 }
 
+/* Subtle, quiet daily cumulative summary */
+.daily-summary {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  padding: 4px 10px;
+  margin-top: 2px;
+  font-family: var(--font-sf);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  color: rgba(235, 235, 245, 0.38);
+  cursor: pointer;
+}
+.daily-summary:active {
+  color: var(--text-muted);
+}
+
+body.night-mode .daily-summary {
+  color: rgba(255, 59, 48, 0.45);
+}
+
+body.retro-mode .daily-summary {
+  color: rgba(242, 239, 233, 0.45);
+}
+
 /* =========================================================
    STANDBY VIEW: Two-Layer Split Sweep
    ========================================================= */
@@ -305,8 +333,8 @@ body.retro-mode .mode-option input[type="checkbox"] {
 
 .circle-visual,
 .circle-hit {
-  width: 82px;
-  height: 82px;
+  width: 86px;
+  height: 86px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -350,8 +378,8 @@ body.retro-mode .circle-fill {
 }
 
 .icon-svg {
-  width: 48%;
-  height: 48%;
+  width: 52%;
+  height: 52%;
   display: block;
 }
 
@@ -368,11 +396,11 @@ body.retro-mode .circle-fill {
 /* ALL CAPS bold rounded label (standard) -> Swiss Neo-Grotesk hairline (retro) */
 .timer-label {
   font-family: var(--font-rounded);
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 body.retro-mode .timer-label {
@@ -405,14 +433,14 @@ body.retro-mode .timer-label {
   font-size: 168px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.025em;
-  stroke-width: 2.2px;
+  letter-spacing: -0.018em;
+  stroke-width: 1.6px;
   stroke-linejoin: round;
   stroke-linecap: round;
   paint-order: stroke fill;
 }
 
-/* Retro Mode: tight Swiss Neo-Grotesk tracking, razor-sharp edges (no rounded stroke) */
+/* Retro Mode: tight Swiss Neo-Grotesk tracking, razor-sharp edges */
 body.retro-mode .timer-digits-text {
   font-weight: 700;
   letter-spacing: -0.055em;
@@ -429,61 +457,61 @@ body.retro-mode .timer-digits-text {
   stroke: var(--fill-digits);
 }
 
-/* Landscape layout */
+/* Landscape layout matched bar-for-bar to native iPhone StandBy */
 @media (orientation: landscape) {
   .timer-stage {
     flex-direction: row;
     align-items: flex-end;
     justify-content: space-between;
-    padding: max(20px, env(safe-area-inset-top, 20px))
-      max(34px, env(safe-area-inset-right, 34px))
-      max(26px, env(safe-area-inset-bottom, 26px))
-      max(34px, env(safe-area-inset-left, 34px));
+    padding-top: max(18px, env(safe-area-inset-top, 18px));
+    padding-right: max(42px, calc(env(safe-area-inset-right, 20px) + 18px));
+    padding-bottom: max(30px, calc(env(safe-area-inset-bottom, 16px) + 14px));
+    padding-left: max(42px, calc(env(safe-area-inset-left, 20px) + 18px));
   }
 
   .timer-controls {
-    gap: clamp(18px, 2.8vw, 26px);
-    padding-bottom: clamp(6px, 1.8vh, 14px);
+    gap: clamp(18px, 2.6vw, 24px);
+    padding-bottom: clamp(12px, 3.8vh, 22px);
   }
 
   .circle-visual,
   .circle-hit {
-    width: clamp(82px, 27vh, 112px);
-    height: clamp(82px, 27vh, 112px);
+    width: clamp(86px, 29vh, 118px);
+    height: clamp(86px, 29vh, 118px);
   }
 
   .timer-readout {
     width: auto;
-    max-width: 66vw;
+    max-width: 64vw;
     align-items: flex-end;
     text-align: right;
     margin: 0;
   }
 
   .timer-label {
-    font-size: clamp(20px, 7.2vh, 36px);
-    margin-bottom: clamp(2px, 1vh, 8px);
-    padding-right: 4px;
+    font-size: clamp(22px, 8.2vh, 40px);
+    margin-bottom: clamp(0px, 0.6vh, 4px);
+    padding-right: 2px;
   }
 
   .timer-digits-svg {
     width: auto;
-    height: clamp(104px, 46vh, 236px);
-    max-width: 66vw;
+    height: clamp(112px, 49vh, 248px);
+    max-width: 64vw;
   }
 
   .timer-digits-svg.is-hours {
-    height: clamp(78px, 34vh, 172px);
+    height: clamp(82px, 36vh, 178px);
   }
 }
 
-/* Finished alarm pulse */
+/* Flash 7 times when finished, then JS auto-returns to setup screen */
 .standby-view.is-finished .timer-digits-svg,
 .standby-view.is-finished .timer-label {
-  animation: standby-pulse 1s ease-in-out infinite;
+  animation: standby-pulse 0.85s ease-in-out 7;
 }
 
 @keyframes standby-pulse {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.25; }
+  50% { opacity: 0.18; }
 }

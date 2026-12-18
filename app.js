@@ -1,21 +1,25 @@
 import {
   STORAGE_KEY,
   PREFS_KEY,
+  DAILY_KEY,
   formatRemaining,
   computeElapsedProgress,
   getRemainingMs,
   createRunningTimer,
   pauseTimerState,
   resumeTimerState,
+  computeUnloggedElapsedMs,
+  getLocalDateKey,
+  formatCumulative,
 } from './timer-core.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
+const FINISH_FLASH_DURATION_MS = 6000; // 7 flashes x 0.85s
 
 let timerState = loadTimerState();
 let prefs = loadPrefs();
 let wakeLock = null;
-let audioCtx = null;
-let alarmIntervalId = null;
+let finishExitTimeoutId = null;
 let lastLayoutKey = '';
 let lastDigitsText = '';
 let lastLabelText = '';
@@ -29,6 +33,7 @@ const el = {
   startBtn: document.getElementById('start-btn'),
   prefNightMode: document.getElementById('pref-night-mode'),
   prefRetroMode: document.getElementById('pref-retro-mode'),
+  dailySummary: document.getElementById('daily-summary'),
 
   standbyView: document.getElementById('standby-view'),
   layerFill: document.getElementById('layer-fill'),
@@ -43,14 +48,14 @@ const el = {
 };
 
 const ICON_PAUSE =
-  '<rect x="6" y="4" width="4.4" height="16" rx="1.4" fill="currentColor" />' +
-  '<rect x="13.6" y="4" width="4.4" height="16" rx="1.4" fill="currentColor" />';
+  '<rect x="5.2" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" />' +
+  '<rect x="13.8" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" />';
 
 const ICON_PLAY =
-  '<path d="M8 5.2v13.6c0 .9 1 1.4 1.7.9l10.2-6.8c.7-.4.7-1.4 0-1.8L9.7 4.3C9 3.8 8 4.3 8 5.2z" fill="currentColor" />';
+  '<path d="M7.5 4.8v14.4c0 1 1.1 1.6 1.9 1l11.2-7.2c.8-.5.8-1.5 0-2L9.4 3.8c-.8-.6-1.9 0-1.9 1z" fill="currentColor" />';
 
 // =========================================================
-// PERSISTENCE
+// PERSISTENCE & DAILY CUMULATIVE TRACKING
 // =========================================================
 
 function loadTimerState() {
@@ -70,6 +75,7 @@ function loadTimerState() {
     durationMs: DEFAULT_DURATION_MS,
     endTimeMs: null,
     remainingMs: DEFAULT_DURATION_MS,
+    loggedMs: 0,
   };
 }
 
@@ -98,6 +104,52 @@ function savePrefs() {
   } catch {
     // Ignore storage errors
   }
+}
+
+function loadDailyTotalMs(nowDate = new Date()) {
+  const today = getLocalDateKey(nowDate);
+  try {
+    const raw = localStorage.getItem(DAILY_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.date === today && typeof parsed.totalMs === 'number') {
+        return Math.max(0, parsed.totalMs);
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 0;
+}
+
+function saveDailyTotalMs(totalMs, nowDate = new Date()) {
+  const today = getLocalDateKey(nowDate);
+  try {
+    localStorage.setItem(
+      DAILY_KEY,
+      JSON.stringify({ date: today, totalMs: Math.max(0, Math.round(totalMs)) })
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function recordElapsedToDaily(nowMs = Date.now()) {
+  const deltaMs = computeUnloggedElapsedMs(timerState, nowMs);
+  if (deltaMs > 0) {
+    const current = loadDailyTotalMs(new Date(nowMs));
+    saveDailyTotalMs(current + deltaMs, new Date(nowMs));
+    timerState = {
+      ...timerState,
+      loggedMs: (timerState.loggedMs ?? 0) + deltaMs,
+    };
+  }
+  renderDailySummary();
+}
+
+function renderDailySummary() {
+  const totalMs = loadDailyTotalMs();
+  el.dailySummary.textContent = `Today · ${formatCumulative(totalMs)}`;
 }
 
 // =========================================================
@@ -139,70 +191,27 @@ function syncWakeLock() {
 }
 
 // =========================================================
-// WEB AUDIO CHIME (Unlocked on user gesture)
-// =========================================================
-
-function unlockAudio() {
-  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextClass) return;
-  if (!audioCtx) {
-    audioCtx = new AudioContextClass();
-  }
-  if (audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
-  }
-}
-
-function playChimePulse() {
-  if (!audioCtx || audioCtx.state !== 'running') return;
-  const now = audioCtx.currentTime;
-  const notes = [880, 1108.73, 1318.51];
-
-  notes.forEach((freq, idx) => {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    const start = now + idx * 0.11;
-
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, start);
-
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.24, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
-
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start(start);
-    osc.stop(start + 0.48);
-  });
-}
-
-function startAlarm() {
-  stopAlarm();
-  playChimePulse();
-  alarmIntervalId = window.setInterval(playChimePulse, 1400);
-}
-
-function stopAlarm() {
-  if (alarmIntervalId !== null) {
-    clearInterval(alarmIntervalId);
-    alarmIntervalId = null;
-  }
-}
-
-// =========================================================
 // VIEW & TIMER ACTIONS
 // =========================================================
+
+function clearFinishExitTimeout() {
+  if (finishExitTimeoutId !== null) {
+    clearTimeout(finishExitTimeoutId);
+    finishExitTimeoutId = null;
+  }
+}
 
 function syncView() {
   const isStandby = timerState.status !== 'idle';
   el.setupView.classList.toggle('hidden', isStandby);
   el.standbyView.classList.toggle('hidden', !isStandby);
+  if (!isStandby) {
+    renderDailySummary();
+  }
 }
 
 function startTimer(durationMs) {
-  unlockAudio();
-  stopAlarm();
+  clearFinishExitTimeout();
   timerState = createRunningTimer(durationMs);
   saveTimerState();
   syncView();
@@ -211,7 +220,6 @@ function startTimer(durationMs) {
 }
 
 function togglePause() {
-  unlockAudio();
   if (timerState.status === 'running') {
     timerState = pauseTimerState(timerState);
   } else if (timerState.status === 'paused') {
@@ -226,16 +234,27 @@ function togglePause() {
 }
 
 function cancelAndExit() {
-  stopAlarm();
+  clearFinishExitTimeout();
+  recordElapsedToDaily(Date.now());
   timerState = {
     status: 'idle',
     durationMs: timerState.durationMs || DEFAULT_DURATION_MS,
     endTimeMs: null,
     remainingMs: timerState.durationMs || DEFAULT_DURATION_MS,
+    loggedMs: 0,
   };
   saveTimerState();
   syncView();
   syncWakeLock();
+}
+
+function scheduleAutoExitAfterFlash() {
+  clearFinishExitTimeout();
+  finishExitTimeoutId = window.setTimeout(() => {
+    if (timerState.status === 'finished') {
+      cancelAndExit();
+    }
+  }, FINISH_FLASH_DURATION_MS);
 }
 
 // =========================================================
@@ -287,8 +306,9 @@ function render(nowMs) {
       status: 'finished',
       remainingMs: 0,
     };
+    recordElapsedToDaily(nowMs);
     saveTimerState();
-    startAlarm();
+    scheduleAutoExitAfterFlash();
   }
 
   const formatted = formatRemaining(remainingMs);
@@ -412,7 +432,21 @@ function bindEvents() {
     applyPrefs();
   });
 
-  document.addEventListener('visibilitychange', syncWakeLock);
+  el.dailySummary.addEventListener('click', () => {
+    const totalMs = loadDailyTotalMs();
+    if (totalMs > 0 && window.confirm('Reset today\'s cumulative time?')) {
+      saveDailyTotalMs(0);
+      renderDailySummary();
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    syncWakeLock();
+    if (document.visibilityState === 'visible') {
+      renderDailySummary();
+    }
+  });
+
   window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
     lastLayoutKey = '';
     render(Date.now());
@@ -427,9 +461,13 @@ function registerServiceWorker() {
 
 populateSelects();
 applyPrefs();
+renderDailySummary();
 syncView();
 bindEvents();
 syncWakeLock();
 startBurnInShift();
 registerServiceWorker();
+if (timerState.status === 'finished') {
+  scheduleAutoExitAfterFlash();
+}
 window.requestAnimationFrame(tick);

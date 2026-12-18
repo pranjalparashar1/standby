@@ -7,6 +7,9 @@ import {
   createRunningTimer,
   pauseTimerState,
   resumeTimerState,
+  computeUnloggedElapsedMs,
+  getLocalDateKey,
+  formatCumulative,
 } from '../timer-core.js';
 
 test('formatRemaining formats MM:SS and H:MM:SS cleanly with ceiling semantics', () => {
@@ -43,4 +46,33 @@ test('timer lifecycle: start, pause, resume, finish', () => {
   assert.equal(resumed.status, 'running');
   assert.equal(getRemainingMs(resumed, t0 + 25_000), 2000);
   assert.equal(getRemainingMs(resumed, t0 + 28_000), 0);
+});
+
+test('computeUnloggedElapsedMs tracks early stop accurately without double-counting', () => {
+  const t0 = 1_000_000;
+  const twentyFiveMin = 25 * 60 * 1000;
+  const fifteenMin = 15 * 60 * 1000;
+
+  const running = createRunningTimer(twentyFiveMin, t0);
+  // Stop after 15 minutes -> logs exactly 15 minutes
+  assert.equal(computeUnloggedElapsedMs(running, t0 + fifteenMin), fifteenMin);
+
+  // Pause after 10 minutes, wait 30 minutes paused, stop -> logs only 10 minutes
+  const tenMin = 10 * 60 * 1000;
+  const paused = pauseTimerState(running, t0 + tenMin);
+  assert.equal(computeUnloggedElapsedMs(paused, t0 + tenMin + 30 * 60 * 1000), tenMin);
+
+  // Already logged full duration -> returns 0 (no double counting)
+  const finished = { ...running, status: 'finished', remainingMs: 0, loggedMs: twentyFiveMin };
+  assert.equal(computeUnloggedElapsedMs(finished, t0 + twentyFiveMin + 5000), 0);
+});
+
+test('formatCumulative and getLocalDateKey format cleanly', () => {
+  assert.equal(formatCumulative(0), '0m');
+  assert.equal(formatCumulative(15 * 60 * 1000), '15m');
+  assert.equal(formatCumulative(60 * 60 * 1000), '1h');
+  assert.equal(formatCumulative(85 * 60 * 1000), '1h 25m');
+
+  const d = new Date(2026, 11, 18, 14, 30, 0);
+  assert.equal(getLocalDateKey(d), '2026-12-18');
 });
