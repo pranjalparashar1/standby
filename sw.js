@@ -1,4 +1,4 @@
-const CACHE_NAME = 'standby-v4';
+const CACHE_NAME = 'standby-v5';
 const ASSETS = [
   './',
   './index.html',
