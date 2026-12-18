@@ -3,7 +3,6 @@ import {
   PREFS_KEY,
   DAILY_KEY,
   formatRemaining,
-  computeElapsedProgress,
   getRemainingMs,
   createRunningTimer,
   pauseTimerState,
@@ -16,14 +15,25 @@ import {
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
 const FINISH_FLASH_DURATION_MS = 6000; // 7 flashes x 0.85s
 
+const LOOKS = ['classic', 'night', 'retro'];
+
 let timerState = loadTimerState();
 let prefs = loadPrefs();
 let wakeLock = null;
 let finishExitTimeoutId = null;
+let tickTimeoutId = null;
+let fillAnimations = [];
 let lastLayoutKey = '';
 let lastDigitsText = '';
 let lastLabelText = '';
 let lastIsRunning = null;
+
+// The fill layer is an exact copy of the base stage, so the digits and
+// buttons line up perfectly where the fill passes over them.
+document
+  .getElementById('fill-inner')
+  .appendChild(document.getElementById('base-stage').cloneNode(true))
+  .removeAttribute('id');
 
 const el = {
   setupView: document.getElementById('setup-view'),
@@ -31,12 +41,12 @@ const el = {
   selectMinutes: document.getElementById('select-minutes'),
   selectSeconds: document.getElementById('select-seconds'),
   startBtn: document.getElementById('start-btn'),
-  prefNightMode: document.getElementById('pref-night-mode'),
-  prefRetroMode: document.getElementById('pref-retro-mode'),
+  lookInputs: Array.from(document.querySelectorAll('input[name="look"]')),
   dailySummary: document.getElementById('daily-summary'),
 
   standbyView: document.getElementById('standby-view'),
-  layerFill: document.getElementById('layer-fill'),
+  fillMask: document.getElementById('fill-mask'),
+  fillInner: document.getElementById('fill-inner'),
   pauseBtn: document.getElementById('pause-btn'),
   cancelBtn: document.getElementById('cancel-btn'),
   srReadout: document.getElementById('sr-readout'),
@@ -88,14 +98,16 @@ function saveTimerState() {
 }
 
 function loadPrefs() {
-  const defaults = { nightMode: false, retroMode: false };
   try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    if (raw) return { ...defaults, ...JSON.parse(raw) };
+    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
+    if (saved && LOOKS.includes(saved.look)) return { look: saved.look };
+    // Older versions stored two separate switches
+    if (saved && saved.retroMode) return { look: 'retro' };
+    if (saved && saved.nightMode) return { look: 'night' };
   } catch {
     // Ignore storage errors
   }
-  return defaults;
+  return { look: 'classic' };
 }
 
 function savePrefs() {
@@ -217,7 +229,7 @@ function startTimer(durationMs) {
   saveTimerState();
   syncView();
   syncWakeLock();
-  render(Date.now());
+  refresh();
 }
 
 function togglePause() {
@@ -231,7 +243,7 @@ function togglePause() {
   }
   saveTimerState();
   syncWakeLock();
-  render(Date.now());
+  refresh();
 }
 
 function cancelAndExit() {
@@ -245,6 +257,8 @@ function cancelAndExit() {
     loggedMs: 0,
   };
   saveTimerState();
+  stopTicking();
+  syncFill();
   syncView();
   syncWakeLock();
 }
@@ -293,8 +307,70 @@ function syncDigitSvgLayout(text, hasHours) {
 }
 
 // =========================================================
-// RENDER LOOP
+// FILL SWEEP
+// Two transform animations (mask in, content out) run on the GPU for the
+// whole duration, so nothing is repainted frame by frame. They are rebuilt
+// from the stored timestamps whenever the state, orientation or visibility
+// changes, so they can never drift from the clock.
 // =========================================================
+
+function syncFill() {
+  fillAnimations.forEach((animation) => animation.cancel());
+  fillAnimations = [];
+  if (timerState.status === 'idle' || typeof el.fillMask.animate !== 'function') return;
+
+  const isLandscape = window.matchMedia('(orientation: landscape)').matches;
+  const axis = isLandscape ? 'X' : 'Y';
+  const from = isLandscape ? -100 : 100;
+  const options = { duration: timerState.durationMs, easing: 'linear', fill: 'both' };
+
+  fillAnimations = [
+    el.fillMask.animate(
+      [{ transform: `translate${axis}(${from}%)` }, { transform: `translate${axis}(0)` }],
+      options
+    ),
+    el.fillInner.animate(
+      [{ transform: `translate${axis}(${-from}%)` }, { transform: `translate${axis}(0)` }],
+      options
+    ),
+  ];
+
+  const remainingMs = getRemainingMs(timerState, Date.now());
+  const elapsedMs = Math.min(timerState.durationMs, Math.max(0, timerState.durationMs - remainingMs));
+  fillAnimations.forEach((animation) => {
+    animation.currentTime = elapsedMs;
+    if (timerState.status !== 'running') animation.pause();
+  });
+}
+
+// =========================================================
+// DIGITS (updated once a second, on the second)
+// =========================================================
+
+function stopTicking() {
+  if (tickTimeoutId !== null) {
+    clearTimeout(tickTimeoutId);
+    tickTimeoutId = null;
+  }
+}
+
+function tick() {
+  tickTimeoutId = null;
+  render(Date.now());
+  if (timerState.status !== 'running') return;
+  // The display rounds up, so the next change is when the remaining
+  // time crosses the next whole second.
+  const remainingMs = getRemainingMs(timerState, Date.now());
+  const untilNextSecond = remainingMs % 1000 || 1000;
+  tickTimeoutId = window.setTimeout(tick, untilNextSecond + 4);
+}
+
+/** Bring everything on screen in line with the current state. */
+function refresh() {
+  stopTicking();
+  syncFill();
+  tick();
+}
 
 function render(nowMs) {
   if (timerState.status === 'idle') return;
@@ -309,11 +385,11 @@ function render(nowMs) {
     };
     recordElapsedToDaily(nowMs);
     saveTimerState();
+    syncFill();
     scheduleAutoExitAfterFlash();
   }
 
   const formatted = formatRemaining(remainingMs);
-  const elapsed = computeElapsedProgress(remainingMs, timerState.durationMs);
 
   syncDigitSvgLayout(formatted.text, formatted.hasHours);
 
@@ -325,15 +401,13 @@ function render(nowMs) {
     el.srReadout.textContent = formatted.text;
   }
 
-  el.layerFill.style.setProperty('--progress', elapsed.toFixed(5));
-
   const isRunning = timerState.status === 'running';
   const isPaused = timerState.status === 'paused';
   const isFinished = timerState.status === 'finished';
 
   el.standbyView.classList.toggle('is-finished', isFinished);
 
-  const label = isFinished ? 'DONE' : isPaused ? 'PAUSED' : 'TIMER';
+  const label = isFinished ? 'Done' : isPaused ? 'Paused' : 'Timer';
   if (label !== lastLabelText) {
     lastLabelText = label;
     el.timerLabels.forEach((node) => {
@@ -352,11 +426,6 @@ function render(nowMs) {
       isRunning ? 'Pause timer' : isPaused ? 'Resume timer' : 'Dismiss'
     );
   }
-}
-
-function tick() {
-  render(Date.now());
-  window.requestAnimationFrame(tick);
 }
 
 // =========================================================
@@ -382,10 +451,14 @@ function populateSelects() {
 }
 
 function applyPrefs() {
-  document.body.classList.toggle('night-mode', Boolean(prefs.nightMode));
-  document.body.classList.toggle('retro-mode', Boolean(prefs.retroMode));
-  el.prefNightMode.checked = Boolean(prefs.nightMode);
-  el.prefRetroMode.checked = Boolean(prefs.retroMode);
+  LOOKS.forEach((look) => {
+    document.body.classList.toggle(`look-${look}`, prefs.look === look);
+  });
+  el.lookInputs.forEach((input) => {
+    input.checked = input.value === prefs.look;
+  });
+  const themeColor = getComputedStyle(document.body).getPropertyValue('--bg').trim();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor || '#000000');
 }
 
 function startBurnInShift() {
@@ -419,18 +492,13 @@ function bindEvents() {
   el.pauseBtn.addEventListener('click', togglePause);
   el.cancelBtn.addEventListener('click', cancelAndExit);
 
-  el.prefNightMode.addEventListener('change', (e) => {
-    prefs.nightMode = e.target.checked;
-    if (prefs.nightMode) prefs.retroMode = false;
-    savePrefs();
-    applyPrefs();
-  });
-
-  el.prefRetroMode.addEventListener('change', (e) => {
-    prefs.retroMode = e.target.checked;
-    if (prefs.retroMode) prefs.nightMode = false;
-    savePrefs();
-    applyPrefs();
+  el.lookInputs.forEach((input) => {
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+      prefs = { look: input.value };
+      savePrefs();
+      applyPrefs();
+    });
   });
 
   el.dailySummary.addEventListener('click', () => {
@@ -445,12 +513,13 @@ function bindEvents() {
     syncWakeLock();
     if (document.visibilityState === 'visible') {
       renderDailySummary();
+      refresh();
     }
   });
 
   window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
     lastLayoutKey = '';
-    render(Date.now());
+    refresh();
   });
 }
 
@@ -521,4 +590,4 @@ registerServiceWorker();
 if (timerState.status === 'finished') {
   scheduleAutoExitAfterFlash();
 }
-window.requestAnimationFrame(tick);
+refresh();

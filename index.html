@@ -42,14 +42,18 @@
 
       <button id="start-btn" type="button" class="start-btn">Start</button>
 
-      <div class="mode-options" role="group" aria-label="Display Modes">
-        <label class="mode-option">
-          <input id="pref-night-mode" type="checkbox" />
-          <span>Night Mode</span>
+      <div class="look-picker" role="radiogroup" aria-label="Look">
+        <label class="look-option">
+          <input type="radio" name="look" value="classic" />
+          <span>Classic</span>
         </label>
-        <label class="mode-option">
-          <input id="pref-retro-mode" type="checkbox" />
-          <span>Retro Mode</span>
+        <label class="look-option">
+          <input type="radio" name="look" value="night" />
+          <span>Night</span>
+        </label>
+        <label class="look-option">
+          <input type="radio" name="look" value="retro" />
+          <span>Retro</span>
         </label>
       </div>
 
@@ -65,22 +69,24 @@
   </main>
 
   <!-- =========================================================
-       STANDBY VIEW: Two-Layer Split-Color OLED Timer
-       Base layer (dark bg / light digits) + clipped Fill layer
-       (accent bg / dark digits) for exact Apple split sweep.
+       STANDBY VIEW
+       The base layer shows the unfilled screen. The fill layer is a
+       copy of the same stage in the fill colours, revealed by sliding
+       a mask over it (transforms only, so the sweep runs on the GPU).
+       The fill copy is cloned from the base stage by app.js, so the two
+       always line up exactly. The hit layer holds the real buttons.
        ========================================================= -->
   <section id="standby-view" class="standby-view hidden" aria-label="StandBy Timer">
-    <!-- LAYER 1: Dark base (unfilled side) -->
     <div class="standby-layer layer-dark" aria-hidden="true">
-      <div class="timer-stage">
+      <div id="base-stage" class="timer-stage">
         <div class="timer-controls">
-          <div class="circle-visual circle-dark">
+          <div class="circle-visual">
             <svg class="icon-svg js-pause-icon" viewBox="0 0 24 24">
               <rect x="5.2" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" />
               <rect x="13.8" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" />
             </svg>
           </div>
-          <div class="circle-visual circle-dark">
+          <div class="circle-visual">
             <svg class="icon-svg" viewBox="0 0 24 24">
               <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
             </svg>
@@ -88,7 +94,7 @@
         </div>
 
         <div class="timer-readout">
-          <div class="timer-label js-timer-label">TIMER</div>
+          <div class="timer-label js-timer-label">Timer</div>
           <svg
             class="timer-digits-svg js-digits-svg"
             viewBox="0 0 470 164"
@@ -100,54 +106,17 @@
       </div>
     </div>
 
-    <!-- LAYER 2: Clipped filled layer (sweeps via --progress) -->
-    <div id="layer-fill" class="standby-layer layer-fill" aria-hidden="true">
-      <div class="timer-stage">
-        <div class="timer-controls">
-          <div class="circle-visual circle-fill">
-            <svg class="icon-svg js-pause-icon" viewBox="0 0 24 24">
-              <rect x="5.2" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" />
-              <rect x="13.8" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" />
-            </svg>
-          </div>
-          <div class="circle-visual circle-fill">
-            <svg class="icon-svg" viewBox="0 0 24 24">
-              <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
-            </svg>
-          </div>
-        </div>
-
-        <div class="timer-readout">
-          <div class="timer-label js-timer-label">TIMER</div>
-          <svg
-            class="timer-digits-svg js-digits-svg"
-            viewBox="0 0 470 164"
-            preserveAspectRatio="xMidYMid meet"
-          >
-            <text class="timer-digits-text js-timer-digits" x="235" y="142" text-anchor="middle">25:00</text>
-          </svg>
-        </div>
-      </div>
+    <div id="fill-mask" class="standby-layer layer-fill" aria-hidden="true">
+      <div id="fill-inner" class="fill-inner"></div>
     </div>
 
-    <!-- LAYER 3: Transparent interactive hit targets aligned 1:1 with visual buttons -->
     <div class="standby-layer layer-hit">
       <div class="timer-stage">
         <div class="timer-controls">
-          <button
-            id="pause-btn"
-            type="button"
-            class="circle-hit"
-            aria-label="Pause timer"
-          ></button>
-          <button
-            id="cancel-btn"
-            type="button"
-            class="circle-hit"
-            aria-label="Cancel timer and go back"
-          ></button>
+          <button id="pause-btn" type="button" class="circle-hit" aria-label="Pause timer"></button>
+          <button id="cancel-btn" type="button" class="circle-hit" aria-label="Cancel timer and go back"></button>
         </div>
-        <div class="timer-readout" aria-live="off">
+        <div class="timer-readout">
           <span id="sr-readout" class="sr-only">25:00</span>
         </div>
       </div>

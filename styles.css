@@ -1,7 +1,8 @@
 /* =========================================================
-   StandBy — Pure OLED Split-Color Timer
-   Exact iPhone StandBy colors, proportions, and sweep.
-   Modes: Standard, Night Mode (Red OLED), Retro Mode (Montreal).
+   StandBy: a full-screen timer in the style of iPhone StandBy.
+   Looks: Classic (Apple's amber), Night (Apple's red night view),
+   Retro (printed paper, after Swiss/Montreal transit posters).
+   Each look only sets the variables below.
    ========================================================= */
 
 :root {
@@ -9,30 +10,48 @@
   --surface: #1c1c1e;
   --text: #ffffff;
   --text-muted: rgba(235, 235, 245, 0.55);
+  --text-faint: rgba(235, 235, 245, 0.38);
+  --accent: #ff9f0a;
+  --accent-text: #000000;
+  --segment: #48484a;
 
-  /* Exact iPhone StandBy rich golden-amber palette */
+  /* Timer screen */
   --fill-bg: #ffbe00;
   --dark-label: #8e8e93;
   --fill-label: #cc6d00;
   --dark-digits: #ffffff;
   --fill-digits: #000000;
-
   --btn-dark-bg: rgba(58, 58, 60, 0.72);
   --btn-fill-bg: #ffa000;
   --btn-icon: #ffffff;
   --btn-fill-icon: #ffffff;
+  --digits-weight: 500;
+  --digits-tracking: -0.018em;
+  --digits-stroke: 1.6px; /* softens the corners of SF numerals slightly */
+  --label-transform: uppercase;
+  --label-tracking: 0.03em;
+  --radius-control: 50%;
+  --grain-opacity: 0;
 
-  --font-sf: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-rounded: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
+  --font-ui: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-label: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
+  --font-digits: var(--font-ui);
+
+  --ease-calm: cubic-bezier(0.25, 0.1, 0.25, 1);
 
   --shift-x: 0px;
   --shift-y: 0px;
 }
 
-/* Red OLED Night Mode */
-body.night-mode {
+/* Night: Apple's red-on-black night view */
+body.look-night {
   --text: #ff3b30;
   --text-muted: rgba(255, 59, 48, 0.65);
+  --text-faint: rgba(255, 59, 48, 0.45);
+  --surface: #1a0a09;
+  --accent: #b81d13;
+  --accent-text: #ffffff;
+  --segment: #3d0f0c;
   --fill-bg: #a8150d;
   --dark-label: rgba(255, 59, 48, 0.65);
   --fill-label: rgba(0, 0, 0, 0.55);
@@ -44,21 +63,39 @@ body.night-mode {
   --btn-fill-icon: #ff3b30;
 }
 
-/* Retro Mode (Montreal / Swiss International Print) */
-body.retro-mode {
-  --bg: #141414;
-  --surface: #1e1e1e;
-  --text: #f2efe9;
-  --text-muted: rgba(242, 239, 233, 0.62);
-  --fill-bg: #d93829;
-  --dark-label: rgba(242, 239, 233, 0.62);
-  --fill-label: #141414;
-  --dark-digits: #f2efe9;
-  --fill-digits: #141414;
-  --btn-dark-bg: #222222;
-  --btn-fill-bg: #141414;
-  --btn-icon: #f2efe9;
-  --btn-fill-icon: #f2efe9;
+/* Retro: ink on warm paper, with a poster-red fill.
+   Neue Montreal is a licensed font, so this uses Helvetica Neue, which
+   ships on every iPhone and is the closest neo-grotesk to it: same Swiss
+   lineage, flat terminals and plain, even numerals. */
+body.look-retro {
+  --bg: #ece6da;
+  --surface: #e2dbcc;
+  --text: #1b1a17;
+  --text-muted: rgba(27, 26, 23, 0.62);
+  --text-faint: rgba(27, 26, 23, 0.45);
+  --accent: #e0442c;
+  --accent-text: #1b1a17;
+  --segment: #f6f2ea;
+  --fill-bg: #e0442c;
+  --dark-label: rgba(27, 26, 23, 0.62);
+  --fill-label: rgba(27, 26, 23, 0.72);
+  --dark-digits: #1b1a17;
+  --fill-digits: #1b1a17;
+  --btn-dark-bg: rgba(27, 26, 23, 0.08);
+  --btn-fill-bg: rgba(27, 26, 23, 0.12);
+  --btn-icon: #1b1a17;
+  --btn-fill-icon: #1b1a17;
+  --digits-weight: 500;
+  --digits-tracking: -0.045em;
+  --digits-stroke: 0;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius-control: 14px;
+  --grain-opacity: 1;
+  --font-ui: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-label: var(--font-ui);
+  --font-digits: var(--font-ui);
+  color-scheme: light;
 }
 
 *,
@@ -76,7 +113,7 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-sf);
+  font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
@@ -98,11 +135,38 @@ body {
   white-space: nowrap;
 }
 
+/* Both screens fade in when shown, instead of cutting */
+@keyframes view-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.setup-view,
+.standby-view {
+  animation: view-in 420ms var(--ease-calm) both;
+}
+
+/* Paper grain for Retro: one static, semi-transparent layer on top.
+   It never animates, so it costs nothing after the first paint. */
+.setup-view::after,
+.standby-view::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  opacity: calc(var(--grain-opacity) * 0.55);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.09 0 0 0 0 0.08 0 0 0 0.28 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  transform: translateZ(0);
+}
+
 /* =========================================================
    SETUP SCREEN
    ========================================================= */
 
 .setup-view {
+  position: relative;
   width: 100%;
   height: 100dvh;
   display: flex;
@@ -142,17 +206,12 @@ body {
   padding: 12px 6px 10px;
 }
 
-body.retro-mode .picker-col {
-  border-radius: 4px;
-  border: 1px solid rgba(242, 239, 233, 0.18);
-}
-
 .picker-col select {
   width: 100%;
   background: transparent;
   border: none;
   color: var(--text);
-  font-family: var(--font-sf);
+  font-family: var(--font-ui);
   font-size: 24px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -174,64 +233,78 @@ body.retro-mode .picker-col {
   width: 100%;
   border: none;
   border-radius: 999px;
-  background: #ff9f0a;
-  color: #000000;
-  font-family: var(--font-sf);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-family: var(--font-ui);
   font-size: 18px;
   font-weight: 600;
-  letter-spacing: -0.01em;
   padding: 16px 24px;
   cursor: pointer;
+  transition: transform 160ms var(--ease-calm), opacity 160ms var(--ease-calm);
 }
 .start-btn:active {
+  transform: scale(0.98);
   opacity: 0.85;
 }
 
-body.night-mode .start-btn {
-  background: #b81d13;
-  color: #ffffff;
+body.look-retro .start-btn,
+body.look-retro .picker-col {
+  border-radius: 6px;
+}
+body.look-retro .start-btn {
+  font-weight: 500;
 }
 
-body.retro-mode .start-btn {
-  border-radius: 4px;
-  background: #d93829;
-  color: #f2efe9;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-weight: 700;
+/* Three-way look picker: Classic, Night, Retro */
+.look-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface);
 }
 
-.mode-options {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  flex-wrap: wrap;
+.look-option {
+  position: relative;
+  cursor: pointer;
 }
 
-.mode-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.look-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.look-option span {
+  display: block;
+  padding: 9px 4px;
+  border-radius: 9px;
+  text-align: center;
   font-size: 15px;
   font-weight: 500;
   color: var(--text-muted);
-  cursor: pointer;
+  transition: background-color 220ms var(--ease-calm), color 220ms var(--ease-calm);
 }
 
-.mode-option input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: #ff3b30;
-  cursor: pointer;
+.look-option input:checked + span {
+  background: var(--segment);
+  color: var(--text);
 }
 
-body.retro-mode .mode-option input[type="checkbox"] {
-  accent-color: #d93829;
+.look-option input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
-/* Subtle, quiet daily cumulative summary */
+body.look-retro .look-picker {
+  border-radius: 6px;
+}
+body.look-retro .look-option span {
+  border-radius: 4px;
+}
+
+/* Quiet daily total */
 .daily-summary {
   appearance: none;
   -webkit-appearance: none;
@@ -239,35 +312,24 @@ body.retro-mode .mode-option input[type="checkbox"] {
   background: transparent;
   padding: 4px 10px;
   margin-top: 2px;
-  font-family: var(--font-sf);
+  font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
-  color: rgba(235, 235, 245, 0.38);
+  color: var(--text-faint);
   cursor: pointer;
 }
 .daily-summary:active {
   color: var(--text-muted);
 }
 
-body.night-mode .daily-summary {
-  color: rgba(255, 59, 48, 0.45);
-}
-
-body.retro-mode .daily-summary {
-  color: rgba(242, 239, 233, 0.45);
-}
-
 /* =========================================================
-   STANDBY VIEW: Two-Layer Split Sweep
+   TIMER SCREEN
    ========================================================= */
 
 .standby-view {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
   background: var(--bg);
   overflow: hidden;
 }
@@ -275,8 +337,6 @@ body.retro-mode .daily-summary {
 .standby-layer {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
 .layer-dark {
@@ -285,22 +345,40 @@ body.retro-mode .daily-summary {
   pointer-events: none;
 }
 
+/* The fill sweep: the mask slides in from one edge while its content
+   slides the same distance the other way, so the content stays put and
+   only the visible part grows. app.js drives both with the Web
+   Animations API, which runs transforms on the GPU without repainting. */
 .layer-fill {
   z-index: 2;
-  background: var(--fill-bg);
+  overflow: hidden;
   pointer-events: none;
-  will-change: clip-path;
-  /* Portrait: grows vertically from bottom edge to top edge */
-  clip-path: inset(calc((1 - var(--progress, 0)) * 100%) 0 0 0);
-  -webkit-clip-path: inset(calc((1 - var(--progress, 0)) * 100%) 0 0 0);
+  transform: translateY(100%);
+  will-change: transform;
+}
+
+.fill-inner {
+  position: absolute;
+  inset: 0;
+  background: var(--fill-bg);
+  transform: translateY(-100%);
+  will-change: transform;
+}
+
+@media (orientation: landscape) {
+  .layer-fill {
+    transform: translateX(-100%);
+  }
+  .fill-inner {
+    transform: translateX(100%);
+  }
 }
 
 .layer-hit {
   z-index: 3;
-  background: transparent;
 }
 
-/* Shared identical stage geometry across all 3 layers */
+/* The same stage geometry is used on every layer */
 .timer-stage {
   position: relative;
   width: 100%;
@@ -313,7 +391,9 @@ body.retro-mode .daily-summary {
     max(24px, env(safe-area-inset-right, 24px))
     max(44px, calc(env(safe-area-inset-bottom, 20px) + 24px))
     max(24px, env(safe-area-inset-left, 24px));
+  /* Small OLED burn-in drift, eased so it never jumps */
   transform: translate3d(var(--shift-x), var(--shift-y), 0);
+  transition: transform 6s var(--ease-calm);
 }
 
 .timer-controls {
@@ -327,34 +407,20 @@ body.retro-mode .daily-summary {
 .circle-hit {
   width: 86px;
   height: 86px;
-  border-radius: 50%;
+  border-radius: var(--radius-control);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-.circle-dark {
+.layer-dark .circle-visual {
   background: var(--btn-dark-bg);
   color: var(--btn-icon);
 }
 
-.circle-fill {
+.layer-fill .circle-visual {
   background: var(--btn-fill-bg);
   color: var(--btn-fill-icon);
-}
-
-/* Retro Mode: stark Swiss print buttons with crisp border */
-body.retro-mode .circle-visual,
-body.retro-mode .circle-hit {
-  border-radius: 6px;
-}
-
-body.retro-mode .circle-dark {
-  border: 1.5px solid rgba(242, 239, 233, 0.28);
-}
-
-body.retro-mode .circle-fill {
-  border: 1.5px solid #141414;
 }
 
 .circle-hit {
@@ -364,9 +430,10 @@ body.retro-mode .circle-fill {
   background: transparent;
   padding: 0;
   cursor: pointer;
+  transition: background-color 180ms var(--ease-calm);
 }
 .circle-hit:active {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(127, 127, 127, 0.18);
 }
 
 .icon-svg {
@@ -385,23 +452,20 @@ body.retro-mode .circle-fill {
   margin-bottom: auto;
 }
 
-/* ALL CAPS bold rounded label (standard) -> Swiss Neo-Grotesk hairline (retro) */
 .timer-label {
-  font-family: var(--font-rounded);
+  font-family: var(--font-label);
   font-size: 28px;
   font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  letter-spacing: var(--label-tracking);
+  text-transform: var(--label-transform);
   white-space: nowrap;
   margin-bottom: 4px;
 }
 
-body.retro-mode .timer-label {
-  font-family: var(--font-sf);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  border-bottom: 1.5px solid currentColor;
-  padding-bottom: 4px;
+body.look-retro .timer-label {
+  font-weight: 500;
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 6px;
   margin-bottom: 10px;
 }
 
@@ -413,7 +477,6 @@ body.retro-mode .timer-label {
   color: var(--fill-label);
 }
 
-/* Numerals */
 .timer-digits-svg {
   display: block;
   width: min(100%, 440px);
@@ -422,22 +485,14 @@ body.retro-mode .timer-label {
 }
 
 .timer-digits-text {
-  font-family: var(--font-sf);
+  font-family: var(--font-digits);
   font-size: 168px;
-  font-weight: 500;
+  font-weight: var(--digits-weight);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.018em;
-  stroke-width: 1.6px;
+  letter-spacing: var(--digits-tracking);
+  stroke-width: var(--digits-stroke);
   stroke-linejoin: round;
-  stroke-linecap: round;
   paint-order: stroke fill;
-}
-
-/* Retro Mode: tight Swiss Neo-Grotesk tracking, razor-sharp edges */
-body.retro-mode .timer-digits-text {
-  font-weight: 700;
-  letter-spacing: -0.055em;
-  stroke-width: 0;
 }
 
 .layer-dark .timer-digits-text {
@@ -454,12 +509,6 @@ body.retro-mode .timer-digits-text {
    whatever width is left. The digits scale down to fit that width (and are
    capped in height), so they can never run past the safe area. */
 @media (orientation: landscape) {
-  .layer-fill {
-    /* Grows horizontally from left edge to right edge */
-    clip-path: inset(0 calc((1 - var(--progress, 0)) * 100%) 0 0);
-    -webkit-clip-path: inset(0 calc((1 - var(--progress, 0)) * 100%) 0 0);
-  }
-
   .timer-stage {
     flex-direction: row;
     align-items: flex-end;
@@ -509,13 +558,27 @@ body.retro-mode .timer-digits-text {
   }
 }
 
-/* Flash 7 times when finished, then JS auto-returns to setup screen */
-.standby-view.is-finished .timer-digits-svg,
-.standby-view.is-finished .timer-label {
+/* When the timer ends, the readout breathes seven times, then app.js
+   returns to the setup screen. */
+.standby-view.is-finished .timer-readout {
   animation: standby-pulse 0.85s ease-in-out 7;
 }
 
 @keyframes standby-pulse {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.18; }
+  50% { opacity: 0.2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-view,
+  .standby-view {
+    animation: none;
+  }
+  .timer-stage {
+    transition: none;
+  }
+  .standby-view.is-finished .timer-readout {
+    animation-duration: 1.7s;
+    animation-iteration-count: 3;
+  }
 }
