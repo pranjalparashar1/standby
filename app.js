@@ -17,6 +17,9 @@ let wakeLock = null;
 let audioCtx = null;
 let alarmIntervalId = null;
 let lastLayoutKey = '';
+let lastDigitsText = '';
+let lastLabelText = '';
+let lastIsRunning = null;
 
 const el = {
   setupView: document.getElementById('setup-view'),
@@ -27,18 +30,20 @@ const el = {
   prefNightMode: document.getElementById('pref-night-mode'),
 
   standbyView: document.getElementById('standby-view'),
-  progressFill: document.getElementById('progress-fill'),
+  layerFill: document.getElementById('layer-fill'),
   pauseBtn: document.getElementById('pause-btn'),
-  pauseIcon: document.getElementById('pause-icon'),
   cancelBtn: document.getElementById('cancel-btn'),
-  timerLabel: document.getElementById('timer-label'),
-  timerDigitsSvg: document.getElementById('timer-digits-svg'),
-  timerDigits: document.getElementById('timer-digits'),
+  srReadout: document.getElementById('sr-readout'),
+
+  pauseIcons: Array.from(document.querySelectorAll('.js-pause-icon')),
+  timerLabels: Array.from(document.querySelectorAll('.js-timer-label')),
+  digitsSvgs: Array.from(document.querySelectorAll('.js-digits-svg')),
+  digitsTexts: Array.from(document.querySelectorAll('.js-timer-digits')),
 };
 
 const ICON_PAUSE =
-  '<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" />' +
-  '<rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" />';
+  '<rect x="6" y="4" width="4.4" height="16" rx="1.4" fill="currentColor" />' +
+  '<rect x="13.6" y="4" width="4.4" height="16" rx="1.4" fill="currentColor" />';
 
 const ICON_PLAY =
   '<path d="M8 5.2v13.6c0 .9 1 1.4 1.7.9l10.2-6.8c.7-.4.7-1.4 0-1.8L9.7 4.3C9 3.8 8 4.3 8 5.2z" fill="currentColor" />';
@@ -233,7 +238,7 @@ function cancelAndExit() {
 }
 
 // =========================================================
-// SVG DIGIT VIEWBOX SYNC (Zero jitter, Retina-crisp)
+// SVG DIGIT VIEWBOX SYNC (Both layers stay 100% locked 1:1)
 // =========================================================
 
 function syncDigitSvgLayout(text, hasHours) {
@@ -250,20 +255,20 @@ function syncDigitSvgLayout(text, hasHours) {
     width = 376;
   }
 
-  el.timerDigitsSvg.setAttribute('viewBox', `0 0 ${width} 164`);
-  el.timerDigitsSvg.setAttribute(
-    'preserveAspectRatio',
-    isLandscape ? 'xMaxYMax meet' : 'xMidYMid meet'
-  );
-  el.timerDigitsSvg.classList.toggle('is-hours', hasHours);
+  const preserve = isLandscape ? 'xMaxYMax meet' : 'xMidYMid meet';
+  const xPos = isLandscape ? String(width - 6) : String(width / 2);
+  const anchor = isLandscape ? 'end' : 'middle';
 
-  if (isLandscape) {
-    el.timerDigits.setAttribute('x', String(width - 6));
-    el.timerDigits.setAttribute('text-anchor', 'end');
-  } else {
-    el.timerDigits.setAttribute('x', String(width / 2));
-    el.timerDigits.setAttribute('text-anchor', 'middle');
-  }
+  el.digitsSvgs.forEach((svg) => {
+    svg.setAttribute('viewBox', `0 0 ${width} 164`);
+    svg.setAttribute('preserveAspectRatio', preserve);
+    svg.classList.toggle('is-hours', hasHours);
+  });
+
+  el.digitsTexts.forEach((node) => {
+    node.setAttribute('x', xPos);
+    node.setAttribute('text-anchor', anchor);
+  });
 }
 
 // =========================================================
@@ -289,23 +294,42 @@ function render(nowMs) {
   const elapsed = computeElapsedProgress(remainingMs, timerState.durationMs);
 
   syncDigitSvgLayout(formatted.text, formatted.hasHours);
-  if (el.timerDigits.textContent !== formatted.text) {
-    el.timerDigits.textContent = formatted.text;
-    el.timerDigitsSvg.setAttribute('aria-label', formatted.text);
+
+  if (formatted.text !== lastDigitsText) {
+    lastDigitsText = formatted.text;
+    el.digitsTexts.forEach((node) => {
+      node.textContent = formatted.text;
+    });
+    el.srReadout.textContent = formatted.text;
   }
-  el.progressFill.style.setProperty('--progress', elapsed.toFixed(5));
+
+  el.layerFill.style.setProperty('--progress', elapsed.toFixed(5));
 
   const isRunning = timerState.status === 'running';
   const isPaused = timerState.status === 'paused';
   const isFinished = timerState.status === 'finished';
 
   el.standbyView.classList.toggle('is-finished', isFinished);
-  el.timerLabel.textContent = isFinished ? 'Done' : isPaused ? 'Paused' : 'Timer';
-  el.pauseIcon.innerHTML = isRunning ? ICON_PAUSE : ICON_PLAY;
-  el.pauseBtn.setAttribute(
-    'aria-label',
-    isRunning ? 'Pause timer' : isPaused ? 'Resume timer' : 'Dismiss'
-  );
+
+  const label = isFinished ? 'DONE' : isPaused ? 'PAUSED' : 'TIMER';
+  if (label !== lastLabelText) {
+    lastLabelText = label;
+    el.timerLabels.forEach((node) => {
+      node.textContent = label;
+    });
+  }
+
+  if (isRunning !== lastIsRunning) {
+    lastIsRunning = isRunning;
+    const iconHtml = isRunning ? ICON_PAUSE : ICON_PLAY;
+    el.pauseIcons.forEach((svg) => {
+      svg.innerHTML = iconHtml;
+    });
+    el.pauseBtn.setAttribute(
+      'aria-label',
+      isRunning ? 'Pause timer' : isPaused ? 'Resume timer' : 'Dismiss'
+    );
+  }
 }
 
 function tick() {
