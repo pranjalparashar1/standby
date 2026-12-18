@@ -1,7 +1,7 @@
 {
   "name": "StandBy",
   "short_name": "StandBy",
-  "description": "Lightweight iOS-native StandBy timer and clock web app.",
+  "description": "Lightweight iOS-native StandBy timer web app.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -13,6 +13,12 @@
       "src": "icons/icon-180.png",
       "sizes": "180x180",
       "type": "image/png"
+    },
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "icons/icon-512.png",
