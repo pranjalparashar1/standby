@@ -125,6 +125,22 @@ body {
     color var(--dur-look) var(--ease-calm);
 }
 
+/* iOS standalone PWAs with viewport-fit=cover + black-translucent shift the
+   viewport behind the status bar without growing 100% / 100dvh / fixed inset:0,
+   leaving a ~59px chin gap at the bottom. 100vh spans the full physical screen. */
+@media (display-mode: standalone) {
+  html,
+  body,
+  .setup-view {
+    height: 100vh;
+  }
+
+  .standby-view {
+    bottom: auto;
+    height: 100vh;
+  }
+}
+
 .hidden {
   display: none !important;
 }
