@@ -1,5 +1,5 @@
-// The deploy workflow replaces __BUILD__ with the commit SHA, so this file
-// changes on every deploy. That is what tells the browser a new version
+// The deploy workflow replaces the BUILD placeholder below with the commit
+// SHA, so this file changes on every deploy. That is what tells the browser a new version
 // exists; the page then reloads into it quietly (see app.js). There is no
 // version number to bump by hand.
 const BUILD = '__BUILD__';
