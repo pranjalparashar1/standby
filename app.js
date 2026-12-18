@@ -207,6 +207,7 @@ function syncView() {
   el.standbyView.classList.toggle('hidden', !isStandby);
   if (!isStandby) {
     renderDailySummary();
+    reloadIfSafe();
   }
 }
 
@@ -453,10 +454,60 @@ function bindEvents() {
   });
 }
 
-function registerServiceWorker() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+// =========================================================
+// AUTOMATIC UPDATES
+// Each deploy ships a changed sw.js. The browser installs it, it takes
+// control, and the page reloads into the new version. The reload waits
+// until no timer is on screen, so a running timer is never interrupted.
+// =========================================================
+
+const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+let swRegistration = null;
+let reloadPending = false;
+
+function reloadIfSafe() {
+  if (reloadPending && timerState.status === 'idle') {
+    window.location.reload();
   }
+}
+
+function checkForUpdate() {
+  if (swRegistration && navigator.onLine !== false) {
+    swRegistration.update().catch(() => {});
+  }
+}
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+
+  // Only a change of controller after one already existed is an update;
+  // the very first install claiming the page needs no reload.
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloadPending) return;
+    reloadPending = true;
+    reloadIfSafe();
+  });
+
+  navigator.serviceWorker
+    .register('./sw.js', { updateViaCache: 'none' })
+    .then((registration) => {
+      swRegistration = registration;
+      checkForUpdate();
+    })
+    .catch(() => {});
+
+  // A Home Screen app is often resumed rather than relaunched, so also
+  // check whenever it comes back to the foreground, and now and then
+  // while it stays open on the setup screen.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkForUpdate();
+  });
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible' && timerState.status === 'idle') {
+      checkForUpdate();
+    }
+  }, UPDATE_CHECK_INTERVAL_MS);
 }
 
 populateSelects();
