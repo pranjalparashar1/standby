@@ -1,0 +1,744 @@
+/* =========================================================
+   StandBy Web App — Native iOS OLED Styling
+   Zero external fonts, zero animation frameworks.
+   Uses Apple's native San Francisco & SF Pro Rounded fonts.
+   ========================================================= */
+
+:root {
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --text: #ffffff;
+  --text-secondary: rgba(235, 235, 245, 0.6);
+  --accent: #ff9f0a; /* iOS Dark Mode systemOrange */
+  --accent-dim: rgba(255, 159, 10, 0.2);
+  --glass-bg: rgba(255, 255, 255, 0.16);
+  --glass-bg-active: rgba(255, 255, 255, 0.28);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --separator: rgba(84, 84, 88, 0.55);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+  --font-rounded: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+
+  --shift-x: 0px;
+  --shift-y: 0px;
+}
+
+/* Night Mode (iOS StandBy Red OLED tint) */
+body.night-mode {
+  --text: #ff3b30;
+  --text-secondary: rgba(255, 59, 48, 0.65);
+  --accent: #ff3b30;
+  --accent-dim: rgba(255, 59, 48, 0.18);
+  --glass-bg: rgba(255, 59, 48, 0.14);
+  --glass-bg-active: rgba(255, 59, 48, 0.28);
+  --glass-border: rgba(255, 59, 48, 0.22);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* =========================================================
+   ORIENTATION SWITCHING
+   Portrait = Setup view | Landscape = Automatic StandBy
+   ========================================================= */
+
+.portrait-view {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 100dvh;
+  padding: calc(env(safe-area-inset-top, 16px) + 12px)
+    calc(env(safe-area-inset-right, 16px) + 18px)
+    calc(env(safe-area-inset-bottom, 20px) + 20px)
+    calc(env(safe-area-inset-left, 16px) + 18px);
+  max-width: 540px;
+  margin: 0 auto;
+}
+
+.standby-view {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+@media (orientation: landscape) {
+  .portrait-view {
+    display: none;
+  }
+  .standby-view {
+    display: block;
+  }
+}
+
+/* Manual override to view StandBy while in portrait */
+body.force-standby .portrait-view {
+  display: none;
+}
+body.force-standby .standby-view {
+  display: block;
+}
+
+/* =========================================================
+   PORTRAIT LAUNCHER UI (iOS Native Style)
+   ========================================================= */
+
+.portrait-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.portrait-title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.ios-pill-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--glass-border);
+  background: var(--surface);
+  color: var(--accent);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.ios-pill-btn:active {
+  background: var(--surface-2);
+}
+
+.ios-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ios-section-title {
+  margin: 0 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.ios-card {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+
+.active-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid rgba(255, 159, 10, 0.35);
+}
+
+.active-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.active-card-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.active-card-time {
+  font-family: var(--font-rounded);
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+
+.active-card-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.preset-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-rounded);
+  font-size: 26px;
+  font-weight: 700;
+  padding: 16px 8px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+}
+.preset-btn span {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.preset-btn:active {
+  background: var(--surface-2);
+}
+
+.custom-picker-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.native-select-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.native-select-field {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  background: var(--surface-2);
+  border-radius: 12px;
+  padding: 10px 8px;
+}
+
+.native-select-field select {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-family: var(--font-rounded);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  cursor: pointer;
+}
+
+.native-select-field span {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.ios-primary-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: var(--accent);
+  color: #000000;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 600;
+  padding: 14px 20px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.ios-primary-btn:active {
+  opacity: 0.85;
+}
+
+.settings-list {
+  padding: 0 16px;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  font-size: 16px;
+}
+
+.settings-row + .settings-row {
+  border-top: 0.5px solid var(--separator);
+}
+
+.native-inline-select {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  outline: none;
+  cursor: pointer;
+}
+
+/* Native iOS-style toggle switch (pure CSS, zero JS) */
+.ios-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 51px;
+  height: 31px;
+  border-radius: 999px;
+  background: #39393d;
+  position: relative;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.ios-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.2s ease;
+}
+.ios-switch:checked {
+  background: #34c759;
+}
+.ios-switch:checked::after {
+  transform: translateX(20px);
+}
+
+.rotate-hint {
+  margin: 4px 4px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* =========================================================
+   STANDBY MODE: NATIVE SCROLL-SNAP PAGER
+   ========================================================= */
+
+.standby-pager {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.standby-pager::-webkit-scrollbar {
+  display: none;
+}
+
+.standby-pane {
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  overflow: hidden;
+}
+
+/* =========================================================
+   STANDBY HUD (Auto-hides while running for pure OLED look)
+   ========================================================= */
+
+.standby-hud {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top, 14px));
+  left: calc(max(64px, 11vw) + env(safe-area-inset-left, 0px));
+  right: max(18px, env(safe-area-inset-right, 18px));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
+
+.standby-hud.hud-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hud-presets,
+.hud-right-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.hud-presets::-webkit-scrollbar {
+  display: none;
+}
+
+.hud-chip {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hud-chip:active {
+  background: var(--glass-bg-active);
+}
+.hud-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.hud-select-wrap {
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.hud-native-select {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 10px;
+  outline: none;
+  cursor: pointer;
+}
+
+/* =========================================================
+   PANE 1: TIMER (Faithful to iPhone StandBy Timer photo)
+   ========================================================= */
+
+.timer-bar-track {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: clamp(54px, 11.5vw, 96px);
+  background: var(--accent-dim);
+  border-radius: 0 26px 26px 0;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.timer-bar-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform-origin: bottom center;
+  transform: scaleY(1);
+  will-change: transform;
+}
+
+.timer-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-top: max(20px, env(safe-area-inset-top, 20px));
+  padding-right: max(28px, env(safe-area-inset-right, 28px));
+  padding-bottom: max(24px, env(safe-area-inset-bottom, 24px));
+  padding-left: calc(clamp(54px, 11.5vw, 96px) + 12px);
+  transform: translate3d(var(--shift-x), var(--shift-y), 0);
+}
+
+.timer-controls {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.6vw, 22px);
+  padding-bottom: clamp(4px, 1.5vh, 14px);
+}
+
+.circle-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  width: clamp(64px, 21vh, 88px);
+  height: clamp(64px, 21vh, 88px);
+  border-radius: 50%;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.circle-btn:active {
+  background: var(--glass-bg-active);
+}
+
+.circle-btn-sm {
+  width: 48px;
+  height: 48px;
+}
+
+.circle-btn.is-accent {
+  background: rgba(255, 159, 10, 0.28);
+  color: var(--accent);
+  border-color: rgba(255, 159, 10, 0.35);
+}
+
+.icon-svg {
+  width: 44%;
+  height: 44%;
+  display: block;
+}
+
+.timer-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  text-align: right;
+  min-width: 0;
+}
+
+.timer-label {
+  font-family: var(--font-rounded);
+  font-size: clamp(20px, 7.2vh, 38px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  margin-bottom: clamp(2px, 1vh, 8px);
+  padding-right: 4px;
+}
+
+.timer-label.is-accent {
+  color: var(--accent);
+}
+
+.timer-digits {
+  font-family: var(--font-rounded);
+  font-size: clamp(76px, 38vh, 210px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 0.88;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.timer-digits.is-hours {
+  font-size: clamp(54px, 27vh, 150px);
+}
+
+/* Ringing state pulse */
+.timer-pane.is-finished .timer-digits,
+.timer-pane.is-finished .timer-label {
+  animation: standby-pulse 1s ease-in-out infinite;
+  color: var(--accent);
+}
+
+@keyframes standby-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+/* =========================================================
+   PANE 2: CLOCK (Digital & Analog)
+   ========================================================= */
+
+.clock-stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(20px, env(safe-area-inset-top, 20px))
+    max(28px, env(safe-area-inset-right, 28px))
+    max(20px, env(safe-area-inset-bottom, 20px))
+    max(28px, env(safe-area-inset-left, 28px));
+  transform: translate3d(var(--shift-x), var(--shift-y), 0);
+}
+
+.clock-digital {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.clock-date {
+  font-family: var(--font-rounded);
+  font-size: clamp(18px, 5.5vh, 30px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  margin-bottom: clamp(4px, 1.5vh, 10px);
+}
+
+.clock-digits {
+  font-family: var(--font-rounded);
+  font-size: clamp(92px, 52vh, 260px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  line-height: 0.9;
+  color: var(--text);
+}
+
+.clock-analog {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 6vw, 60px);
+  cursor: pointer;
+}
+
+.analog-svg {
+  width: min(74vh, 74vw, 310px);
+  height: min(74vh, 74vw, 310px);
+  display: block;
+}
+
+.tick-major {
+  stroke: var(--text);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+}
+
+.tick-minor {
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+body.night-mode .tick-minor {
+  stroke: rgba(255, 59, 48, 0.35);
+}
+
+.hand {
+  stroke-linecap: round;
+  transform-origin: 100px 100px;
+}
+
+.hand-hour {
+  stroke: var(--text);
+  stroke-width: 6.5;
+}
+
+.hand-minute {
+  stroke: var(--text);
+  stroke-width: 4.5;
+}
+
+.hand-second {
+  stroke: var(--accent);
+  stroke-width: 2.2;
+}
+
+.center-pin {
+  fill: var(--accent);
+}
+
+.center-pin-inner {
+  fill: var(--bg);
+}
+
+.analog-date {
+  font-family: var(--font-rounded);
+  font-size: clamp(22px, 7vh, 42px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+
+/* =========================================================
+   PAGER INDICATOR DOTS
+   ========================================================= */
+
+.pager-dots {
+  position: fixed;
+  bottom: max(10px, env(safe-area-inset-bottom, 10px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: flex;
+  gap: 7px;
+  pointer-events: none;
+  opacity: 0.6;
+  transition: opacity 0.3s ease;
+}
+
+.pager-dots.dots-hidden {
+  opacity: 0;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+}
+.dot.active {
+  background: var(--text);
+}
+
+/* Portrait forced-StandBy layout adjustments */
+@media (orientation: portrait) {
+  body.force-standby .timer-stage {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 28px;
+  }
+  body.force-standby .timer-digits {
+    font-size: clamp(64px, 20vw, 120px);
+  }
+  body.force-standby .clock-digits {
+    font-size: clamp(72px, 24vw, 136px);
+  }
+}
