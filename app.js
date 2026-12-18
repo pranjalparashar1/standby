@@ -13,20 +13,18 @@ import {
 } from './timer-core.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
-const FINISH_FLASH_DURATION_MS = 6000; // 7 flashes x 0.85s
 
 const LOOKS = ['classic', 'night', 'retro'];
 
 let timerState = loadTimerState();
 let prefs = loadPrefs();
 let wakeLock = null;
-let finishExitTimeoutId = null;
 let tickTimeoutId = null;
 let fillAnimations = [];
 let lastLayoutKey = '';
 let lastDigitsText = '';
 let lastLabelText = '';
-let lastIsRunning = null;
+let lastButtonMode = '';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -65,6 +63,10 @@ const ICON_PAUSE =
 
 const ICON_PLAY =
   '<path d="M7.5 4.8v14.4c0 1 1.1 1.6 1.9 1l11.2-7.2c.8-.5.8-1.5 0-2L9.4 3.8c-.8-.6-1.9 0-1.9 1z" fill="currentColor" />';
+
+const ICON_REPLAY =
+  '<path d="M12 5a7 7 0 1 1-6.1 3.6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" />' +
+  '<path d="M12 1.8v6.4l-4.8-3.2z" fill="currentColor" />';
 
 // =========================================================
 // PERSISTENCE & DAILY CUMULATIVE TRACKING
@@ -208,13 +210,6 @@ function syncWakeLock() {
 // VIEW & TIMER ACTIONS
 // =========================================================
 
-function clearFinishExitTimeout() {
-  if (finishExitTimeoutId !== null) {
-    clearTimeout(finishExitTimeoutId);
-    finishExitTimeoutId = null;
-  }
-}
-
 function syncView() {
   const isStandby = timerState.status !== 'idle';
   el.setupView.classList.toggle('hidden', isStandby);
@@ -226,7 +221,6 @@ function syncView() {
 }
 
 function startTimer(durationMs) {
-  clearFinishExitTimeout();
   timerState = createRunningTimer(durationMs);
   saveTimerState();
   syncView();
@@ -234,13 +228,13 @@ function startTimer(durationMs) {
   refresh();
 }
 
-function togglePause() {
+function togglePauseOrReplay() {
   if (timerState.status === 'running') {
     timerState = pauseTimerState(timerState);
   } else if (timerState.status === 'paused') {
     timerState = resumeTimerState(timerState);
   } else if (timerState.status === 'finished') {
-    cancelAndExit();
+    startTimer(timerState.durationMs || DEFAULT_DURATION_MS);
     return;
   }
   saveTimerState();
@@ -249,7 +243,6 @@ function togglePause() {
 }
 
 function cancelAndExit() {
-  clearFinishExitTimeout();
   recordElapsedToDaily(Date.now());
   timerState = {
     status: 'idle',
@@ -271,15 +264,6 @@ function resetPickers() {
   el.selectHours.value = '0';
   el.selectMinutes.value = '0';
   el.selectSeconds.value = '0';
-}
-
-function scheduleAutoExitAfterFlash() {
-  clearFinishExitTimeout();
-  finishExitTimeoutId = window.setTimeout(() => {
-    if (timerState.status === 'finished') {
-      cancelAndExit();
-    }
-  }, FINISH_FLASH_DURATION_MS);
 }
 
 // =========================================================
@@ -368,8 +352,6 @@ function tick() {
   tickTimeoutId = null;
   render(Date.now());
   if (timerState.status !== 'running') return;
-  // The display rounds up, so the next change is when the remaining
-  // time crosses the next whole second.
   const remainingMs = getRemainingMs(timerState, Date.now());
   const untilNextSecond = remainingMs % 1000 || 1000;
   tickTimeoutId = window.setTimeout(tick, untilNextSecond + 4);
@@ -396,7 +378,6 @@ function render(nowMs) {
     recordElapsedToDaily(nowMs);
     saveTimerState();
     syncFill();
-    scheduleAutoExitAfterFlash();
   }
 
   const formatted = formatRemaining(remainingMs);
@@ -427,17 +408,27 @@ function render(nowMs) {
     });
   }
 
-  if (isRunning !== lastIsRunning) {
-    const isChange = lastIsRunning !== null;
-    lastIsRunning = isRunning;
-    const iconHtml = isRunning ? ICON_PAUSE : ICON_PLAY;
+  const buttonMode = isRunning ? 'pause' : isFinished ? 'replay' : 'play';
+  if (buttonMode !== lastButtonMode) {
+    const isChange = lastButtonMode !== '';
+    lastButtonMode = buttonMode;
+    const iconHtml =
+      buttonMode === 'pause'
+        ? ICON_PAUSE
+        : buttonMode === 'replay'
+        ? ICON_REPLAY
+        : ICON_PLAY;
     el.pauseIcons.forEach((svg) => {
       svg.innerHTML = iconHtml;
       if (isChange) swapIn(svg, 'icon');
     });
     el.pauseBtn.setAttribute(
       'aria-label',
-      isRunning ? 'Pause timer' : isPaused ? 'Resume timer' : 'Dismiss'
+      buttonMode === 'pause'
+        ? 'Pause timer'
+        : buttonMode === 'replay'
+        ? 'Restart timer'
+        : 'Resume timer'
     );
   }
 }
@@ -524,15 +515,11 @@ function applyPrefs() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor || '#000000');
 }
 
-/** Change look with a crossfade of the whole page, drawn by the browser. */
+/** Apply the look directly so CSS transitions slide and morph in one continuous motion. */
 function changeLook(look) {
   prefs = { look };
   savePrefs();
-  if (reducedMotion.matches || typeof document.startViewTransition !== 'function') {
-    applyPrefs();
-    return;
-  }
-  document.startViewTransition(applyPrefs);
+  applyPrefs();
 }
 
 function startBurnInShift() {
@@ -567,7 +554,7 @@ function bindEvents() {
 
   el.pauseBtn.addEventListener('click', () => {
     pulse(0);
-    togglePause();
+    togglePauseOrReplay();
   });
   el.cancelBtn.addEventListener('click', () => {
     pulse(1);
@@ -628,8 +615,6 @@ function checkForUpdate() {
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
 
-  // Only a change of controller after one already existed is an update;
-  // the very first install claiming the page needs no reload.
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || reloadPending) return;
@@ -645,9 +630,6 @@ function registerServiceWorker() {
     })
     .catch(() => {});
 
-  // A Home Screen app is often resumed rather than relaunched, so also
-  // check whenever it comes back to the foreground, and now and then
-  // while it stays open on the setup screen.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkForUpdate();
   });
@@ -666,7 +648,4 @@ bindEvents();
 syncWakeLock();
 startBurnInShift();
 registerServiceWorker();
-if (timerState.status === 'finished') {
-  scheduleAutoExitAfterFlash();
-}
 refresh();
