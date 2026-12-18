@@ -31,7 +31,8 @@
   --label-transform: uppercase;
   --label-tracking: 0.03em;
   --radius-control: 50%;
-  --grain-opacity: 0;
+  --segment-text: var(--text);
+  --hairline: transparent;
 
   --font-ui: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-label: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
@@ -44,7 +45,7 @@
 }
 
 /* Night: Apple's red-on-black night view */
-body.look-night {
+.look-night {
   --text: #ff3b30;
   --text-muted: rgba(255, 59, 48, 0.65);
   --text-faint: rgba(255, 59, 48, 0.45);
@@ -63,39 +64,40 @@ body.look-night {
   --btn-fill-icon: #ff3b30;
 }
 
-/* Retro: ink on warm paper, with a poster-red fill.
+/* Retro: Swiss transit-poster print on a dark ground. Solid fills and
+   hairline borders, square corners, no translucency or blur.
    Neue Montreal is a licensed font, so this uses Helvetica Neue, which
    ships on every iPhone and is the closest neo-grotesk to it: same Swiss
    lineage, flat terminals and plain, even numerals. */
-body.look-retro {
-  --bg: #ece6da;
-  --surface: #e2dbcc;
-  --text: #1b1a17;
-  --text-muted: rgba(27, 26, 23, 0.62);
-  --text-faint: rgba(27, 26, 23, 0.45);
-  --accent: #e0442c;
-  --accent-text: #1b1a17;
-  --segment: #f6f2ea;
-  --fill-bg: #e0442c;
-  --dark-label: rgba(27, 26, 23, 0.62);
-  --fill-label: rgba(27, 26, 23, 0.72);
-  --dark-digits: #1b1a17;
-  --fill-digits: #1b1a17;
-  --btn-dark-bg: rgba(27, 26, 23, 0.08);
-  --btn-fill-bg: rgba(27, 26, 23, 0.12);
-  --btn-icon: #1b1a17;
-  --btn-fill-icon: #1b1a17;
-  --digits-weight: 500;
-  --digits-tracking: -0.045em;
+.look-retro {
+  --bg: #141414;
+  --surface: #1e1e1e;
+  --text: #f2efe9;
+  --text-muted: rgba(242, 239, 233, 0.62);
+  --text-faint: rgba(242, 239, 233, 0.42);
+  --accent: #d93829;
+  --accent-text: #f2efe9;
+  --segment: #f2efe9;
+  --segment-text: #141414;
+  --hairline: rgba(242, 239, 233, 0.18);
+  --fill-bg: #d93829;
+  --dark-label: rgba(242, 239, 233, 0.62);
+  --fill-label: #141414;
+  --dark-digits: #f2efe9;
+  --fill-digits: #141414;
+  --btn-dark-bg: #1e1e1e;
+  --btn-fill-bg: #141414;
+  --btn-icon: #f2efe9;
+  --btn-fill-icon: #f2efe9;
+  --digits-weight: 700;
+  --digits-tracking: -0.05em;
   --digits-stroke: 0;
-  --label-transform: none;
-  --label-tracking: 0;
-  --radius-control: 14px;
-  --grain-opacity: 1;
+  --label-transform: uppercase;
+  --label-tracking: 0.12em;
+  --radius-control: 6px;
   --font-ui: "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-label: var(--font-ui);
   --font-digits: var(--font-ui);
-  color-scheme: light;
 }
 
 *,
@@ -144,21 +146,6 @@ body {
 .setup-view,
 .standby-view {
   animation: view-in 420ms var(--ease-calm) both;
-}
-
-/* Paper grain for Retro: one static, semi-transparent layer on top.
-   It never animates, so it costs nothing after the first paint. */
-.setup-view::after,
-.standby-view::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  pointer-events: none;
-  opacity: calc(var(--grain-opacity) * 0.55);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.09 0 0 0 0 0.08 0 0 0 0.28 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 180px 180px;
-  transform: translateZ(0);
 }
 
 /* =========================================================
@@ -247,16 +234,34 @@ body {
   opacity: 0.85;
 }
 
-body.look-retro .start-btn,
-body.look-retro .picker-col {
-  border-radius: 6px;
+.look-retro .picker-col {
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--hairline);
 }
-body.look-retro .start-btn {
-  font-weight: 500;
+.look-retro .start-btn {
+  border-radius: 4px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-/* Three-way look picker: Classic, Night, Retro */
+/* A short shake when Start is pressed with nothing set */
+@keyframes nudge {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(2px); }
+}
+.picker-row.is-nudged {
+  animation: nudge 360ms var(--ease-calm);
+}
+
+/* Three-way look picker: Classic, Night, Retro. The selected pill is one
+   element that slides between the options, so a change reads as one
+   movement instead of one pill vanishing and another appearing. */
 .look-picker {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   width: 100%;
@@ -265,8 +270,28 @@ body.look-retro .start-btn {
   background: var(--surface);
 }
 
+.look-picker::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 3);
+  border-radius: 9px;
+  background: var(--segment);
+  transform: translateX(0);
+  transition: transform 340ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.look-picker:has(input[value="night"]:checked)::before {
+  transform: translateX(100%);
+}
+.look-picker:has(input[value="retro"]:checked)::before {
+  transform: translateX(200%);
+}
+
 .look-option {
   position: relative;
+  z-index: 1;
   cursor: pointer;
 }
 
@@ -284,12 +309,11 @@ body.look-retro .start-btn {
   font-size: 15px;
   font-weight: 500;
   color: var(--text-muted);
-  transition: background-color 220ms var(--ease-calm), color 220ms var(--ease-calm);
+  transition: color 240ms var(--ease-calm);
 }
 
 .look-option input:checked + span {
-  background: var(--segment);
-  color: var(--text);
+  color: var(--segment-text);
 }
 
 .look-option input:focus-visible + span {
@@ -297,11 +321,19 @@ body.look-retro .start-btn {
   outline-offset: -2px;
 }
 
-body.look-retro .look-picker {
-  border-radius: 6px;
-}
-body.look-retro .look-option span {
+.look-retro .look-picker {
   border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.look-retro .look-picker::before,
+.look-retro .look-option span {
+  border-radius: 2px;
+}
+.look-retro .look-option span {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 /* Quiet daily total */
@@ -462,11 +494,17 @@ body.look-retro .look-option span {
   margin-bottom: 4px;
 }
 
-body.look-retro .timer-label {
-  font-weight: 500;
-  border-bottom: 1px solid currentColor;
-  padding-bottom: 6px;
+.look-retro .timer-label {
+  border-bottom: 1.5px solid currentColor;
+  padding-bottom: 4px;
   margin-bottom: 10px;
+}
+
+.look-retro .layer-dark .circle-visual {
+  box-shadow: inset 0 0 0 1.5px rgba(242, 239, 233, 0.28);
+}
+.look-retro .layer-fill .circle-visual {
+  box-shadow: inset 0 0 0 1.5px #141414;
 }
 
 .layer-dark .timer-label {
@@ -569,10 +607,22 @@ body.look-retro .timer-label {
   50% { opacity: 0.2; }
 }
 
+/* Switching looks: app.js wraps the change in a view transition, which
+   the browser draws as a crossfade of two snapshots on the GPU. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 380ms;
+  animation-timing-function: var(--ease-calm);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .setup-view,
-  .standby-view {
+  .standby-view,
+  .picker-row.is-nudged {
     animation: none;
+  }
+  .look-picker::before {
+    transition: none;
   }
   .timer-stage {
     transition: none;

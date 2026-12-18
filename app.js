@@ -28,6 +28,8 @@ let lastDigitsText = '';
 let lastLabelText = '';
 let lastIsRunning = null;
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
 // The fill layer is an exact copy of the base stage, so the digits and
 // buttons line up perfectly where the fill passes over them.
 document
@@ -259,8 +261,16 @@ function cancelAndExit() {
   saveTimerState();
   stopTicking();
   syncFill();
+  resetPickers();
   syncView();
   syncWakeLock();
+}
+
+/** After a timer, the setup screen starts again from 00:00:00. */
+function resetPickers() {
+  el.selectHours.value = '0';
+  el.selectMinutes.value = '0';
+  el.selectSeconds.value = '0';
 }
 
 function scheduleAutoExitAfterFlash() {
@@ -409,23 +419,73 @@ function render(nowMs) {
 
   const label = isFinished ? 'Done' : isPaused ? 'Paused' : 'Timer';
   if (label !== lastLabelText) {
+    const isChange = lastLabelText !== '';
     lastLabelText = label;
     el.timerLabels.forEach((node) => {
       node.textContent = label;
+      if (isChange) swapIn(node, 'text');
     });
   }
 
   if (isRunning !== lastIsRunning) {
+    const isChange = lastIsRunning !== null;
     lastIsRunning = isRunning;
     const iconHtml = isRunning ? ICON_PAUSE : ICON_PLAY;
     el.pauseIcons.forEach((svg) => {
       svg.innerHTML = iconHtml;
+      if (isChange) swapIn(svg, 'icon');
     });
     el.pauseBtn.setAttribute(
       'aria-label',
       isRunning ? 'Pause timer' : isPaused ? 'Resume timer' : 'Dismiss'
     );
   }
+}
+
+// =========================================================
+// SMALL TRANSITIONS
+// Short, one-off animations on opacity, transform and a little blur, so
+// they stay on the GPU. All are skipped when Reduce Motion is on.
+// =========================================================
+
+function canAnimate(node) {
+  return !reducedMotion.matches && typeof node.animate === 'function';
+}
+
+/** Bring new content in softly: a crossfade with a brief blur. */
+function swapIn(node, kind) {
+  if (!canAnimate(node)) return;
+  const keyframes =
+    kind === 'icon'
+      ? [
+          { opacity: 0, transform: 'scale(0.6)', filter: 'blur(4px)' },
+          { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' },
+        ]
+      : [
+          { opacity: 0, transform: 'translateY(6px)', filter: 'blur(3px)' },
+          { opacity: 1, transform: 'translateY(0)', filter: 'blur(0)' },
+        ];
+  node.animate(keyframes, { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+}
+
+/** A brief press on the drawn button behind a tap target. */
+function pulse(index) {
+  document.querySelectorAll('.timer-controls').forEach((controls) => {
+    const circle = controls.querySelectorAll('.circle-visual')[index];
+    if (!circle || !canAnimate(circle)) return;
+    circle.animate(
+      [{ transform: 'scale(1)' }, { transform: 'scale(0.92)' }, { transform: 'scale(1)' }],
+      { duration: 240, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)' }
+    );
+  });
+}
+
+/** Shake the pickers when Start is pressed with nothing set. */
+function nudgePickers() {
+  const row = el.selectHours.closest('.picker-row');
+  row.classList.remove('is-nudged');
+  void row.offsetWidth; // restart the animation
+  row.classList.add('is-nudged');
 }
 
 // =========================================================
@@ -450,15 +510,29 @@ function populateSelects() {
   fill(el.selectSeconds, 59, 0);
 }
 
+// The look class sits on <html>, so the page background, the strips
+// Safari draws above and below it, and the status bar all match.
 function applyPrefs() {
+  const root = document.documentElement;
   LOOKS.forEach((look) => {
-    document.body.classList.toggle(`look-${look}`, prefs.look === look);
+    root.classList.toggle(`look-${look}`, prefs.look === look);
   });
   el.lookInputs.forEach((input) => {
     input.checked = input.value === prefs.look;
   });
-  const themeColor = getComputedStyle(document.body).getPropertyValue('--bg').trim();
+  const themeColor = getComputedStyle(root).getPropertyValue('--bg').trim();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor || '#000000');
+}
+
+/** Change look with a crossfade of the whole page, drawn by the browser. */
+function changeLook(look) {
+  prefs = { look };
+  savePrefs();
+  if (reducedMotion.matches || typeof document.startViewTransition !== 'function') {
+    applyPrefs();
+    return;
+  }
+  document.startViewTransition(applyPrefs);
 }
 
 function startBurnInShift() {
@@ -486,18 +560,23 @@ function bindEvents() {
     const totalMs = (h * 3600 + m * 60 + s) * 1000;
     if (totalMs > 0) {
       startTimer(totalMs);
+    } else {
+      nudgePickers();
     }
   });
 
-  el.pauseBtn.addEventListener('click', togglePause);
-  el.cancelBtn.addEventListener('click', cancelAndExit);
+  el.pauseBtn.addEventListener('click', () => {
+    pulse(0);
+    togglePause();
+  });
+  el.cancelBtn.addEventListener('click', () => {
+    pulse(1);
+    cancelAndExit();
+  });
 
   el.lookInputs.forEach((input) => {
     input.addEventListener('change', () => {
-      if (!input.checked) return;
-      prefs = { look: input.value };
-      savePrefs();
-      applyPrefs();
+      if (input.checked) changeLook(input.value);
     });
   });
 
