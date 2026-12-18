@@ -1,19 +1,23 @@
 /* =========================================================
-   StandBy — Pure OLED Timer
-   Apple San Francisco (-apple-system / SF Pro Display) with
-   subtle vector corner rounding on numerals and frosted
-   SF Pro Rounded label.
+   StandBy — Pure OLED Split-Color Timer
+   Exact iPhone StandBy sweep: white on black -> black on amber.
    ========================================================= */
 
 :root {
   --bg: #000000;
   --text: #ffffff;
-  --text-label: rgba(235, 235, 245, 0.7);
   --text-muted: rgba(235, 235, 245, 0.55);
-  --accent: #ff9f0a;
-  --btn-bg: rgba(44, 44, 46, 0.78);
-  --btn-bg-active: rgba(72, 72, 74, 0.9);
-  --btn-border: rgba(255, 255, 255, 0.14);
+
+  /* Standard iPhone StandBy golden-amber palette */
+  --fill-bg: #ffc400;
+  --dark-label: #8e8e93;
+  --fill-label: #c26b00;
+  --dark-digits: #ffffff;
+  --fill-digits: #000000;
+
+  --btn-dark-bg: rgba(58, 58, 60, 0.72);
+  --btn-fill-bg: rgba(255, 149, 0, 0.58);
+  --btn-icon: #ffffff;
 
   --font-sf: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
   --font-rounded: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
@@ -25,12 +29,15 @@
 /* Red OLED Night Mode */
 body.night-mode {
   --text: #ff3b30;
-  --text-label: rgba(255, 59, 48, 0.72);
-  --text-muted: rgba(255, 59, 48, 0.6);
-  --accent: #b81d13;
-  --btn-bg: rgba(36, 10, 10, 0.82);
-  --btn-bg-active: rgba(68, 18, 18, 0.92);
-  --btn-border: rgba(255, 59, 48, 0.25);
+  --text-muted: rgba(255, 59, 48, 0.65);
+  --fill-bg: #a8150d;
+  --dark-label: rgba(255, 59, 48, 0.65);
+  --fill-label: rgba(0, 0, 0, 0.55);
+  --dark-digits: #ff3b30;
+  --fill-digits: #000000;
+  --btn-dark-bg: rgba(54, 14, 14, 0.78);
+  --btn-fill-bg: rgba(0, 0, 0, 0.28);
+  --btn-icon: #ff3b30;
 }
 
 *,
@@ -61,8 +68,17 @@ body {
   display: none !important;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
 /* =========================================================
-   SETUP SCREEN (Minimal, centered, zero overflow)
+   SETUP SCREEN (Stacked unit labels so iOS <select> never clips)
    ========================================================= */
 
 .setup-view {
@@ -96,33 +112,34 @@ body {
 .picker-col {
   min-width: 0;
   display: flex;
-  align-items: baseline;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
   gap: 4px;
   background: #1c1c1e;
   border-radius: 14px;
-  padding: 14px 6px;
+  padding: 12px 6px 10px;
 }
 
 .picker-col select {
-  min-width: 0;
-  max-width: 100%;
+  width: 100%;
   background: transparent;
   border: none;
   color: var(--text);
   font-family: var(--font-sf);
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-align-last: center;
   outline: none;
   cursor: pointer;
 }
 
 .picker-unit {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--text-muted);
-  flex-shrink: 0;
 }
 
 .start-btn {
@@ -131,7 +148,7 @@ body {
   width: 100%;
   border: none;
   border-radius: 999px;
-  background: var(--accent);
+  background: #ff9f0a;
   color: #000000;
   font-family: var(--font-sf);
   font-size: 18px;
@@ -145,6 +162,7 @@ body {
 }
 
 body.night-mode .start-btn {
+  background: #b81d13;
   color: #ffffff;
 }
 
@@ -167,7 +185,7 @@ body.night-mode .start-btn {
 }
 
 /* =========================================================
-   STANDBY VIEW: Full-Screen Growing Fill + Soft-Edge SF Digits
+   STANDBY VIEW: Two-Layer Split Sweep
    ========================================================= */
 
 .standby-view {
@@ -179,29 +197,45 @@ body.night-mode .start-btn {
   overflow: hidden;
 }
 
-/* Full-screen growing progress fill */
-.progress-fill {
+.standby-layer {
   position: absolute;
   inset: 0;
-  background: var(--accent);
+  width: 100%;
+  height: 100%;
+}
+
+.layer-dark {
   z-index: 1;
-  will-change: transform;
-  /* Portrait: grows vertically bottom -> top */
-  transform-origin: bottom center;
-  transform: scaleY(var(--progress, 0));
+  background: var(--bg);
+  pointer-events: none;
+}
+
+.layer-fill {
+  z-index: 2;
+  background: var(--fill-bg);
+  pointer-events: none;
+  will-change: clip-path;
+  /* Portrait: grows vertically from bottom edge to top edge */
+  clip-path: inset(calc((1 - var(--progress, 0)) * 100%) 0 0 0);
+  -webkit-clip-path: inset(calc((1 - var(--progress, 0)) * 100%) 0 0 0);
 }
 
 @media (orientation: landscape) {
-  .progress-fill {
-    /* Landscape: grows horizontally left -> right across entire screen */
-    transform-origin: left center;
-    transform: scaleX(var(--progress, 0));
+  .layer-fill {
+    /* Landscape: grows horizontally from left edge to right edge */
+    clip-path: inset(0 calc((1 - var(--progress, 0)) * 100%) 0 0);
+    -webkit-clip-path: inset(0 calc((1 - var(--progress, 0)) * 100%) 0 0);
   }
 }
 
+.layer-hit {
+  z-index: 3;
+  background: transparent;
+}
+
+/* Shared identical stage geometry across all 3 layers */
 .timer-stage {
   position: relative;
-  z-index: 2;
   width: 100%;
   height: 100%;
   display: flex;
@@ -219,31 +253,44 @@ body.night-mode .start-btn {
   display: flex;
   align-items: center;
   gap: 22px;
+  flex-shrink: 0;
 }
 
-.circle-btn {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 76px;
-  height: 76px;
+.circle-visual,
+.circle-hit {
+  width: 82px;
+  height: 82px;
   border-radius: 50%;
-  border: 1px solid var(--btn-border);
-  background: var(--btn-bg);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-  color: var(--text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.circle-dark {
+  background: var(--btn-dark-bg);
+  color: var(--btn-icon);
+}
+
+.circle-fill {
+  background: var(--btn-fill-bg);
+  color: var(--btn-icon);
+}
+
+.circle-hit {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
   cursor: pointer;
 }
-.circle-btn:active {
-  background: var(--btn-bg-active);
+.circle-hit:active {
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .icon-svg {
-  width: 42%;
-  height: 42%;
+  width: 48%;
+  height: 48%;
   display: block;
 }
 
@@ -257,41 +304,55 @@ body.night-mode .start-btn {
   margin-bottom: auto;
 }
 
-/* Rounded, slightly grayed frosted-glass "Timer" label */
+/* ALL CAPS bold rounded label */
 .timer-label {
   font-family: var(--font-rounded);
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--text-label);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   margin-bottom: 6px;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.3);
 }
 
-/* Vector San Francisco numerals with subtle corner rounding */
+.layer-dark .timer-label {
+  color: var(--dark-label);
+}
+
+.layer-fill .timer-label {
+  color: var(--fill-label);
+}
+
+/* Sleek Medium San Francisco numerals with subtle corner rounding */
 .timer-digits-svg {
   display: block;
-  width: min(86vw, 440px);
+  width: min(88vw, 440px);
   height: auto;
   overflow: visible;
-  filter: drop-shadow(0 2px 14px rgba(0, 0, 0, 0.32));
 }
 
 .timer-digits-text {
   font-family: var(--font-sf);
   font-size: 168px;
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.035em;
-  fill: var(--text);
-  stroke: var(--text);
-  stroke-width: 4.5px;
+  letter-spacing: -0.025em;
+  stroke-width: 2.2px;
   stroke-linejoin: round;
   stroke-linecap: round;
   paint-order: stroke fill;
 }
 
-/* Landscape layout matching iPhone StandBy photo */
+.layer-dark .timer-digits-text {
+  fill: var(--dark-digits);
+  stroke: var(--dark-digits);
+}
+
+.layer-fill .timer-digits-text {
+  fill: var(--fill-digits);
+  stroke: var(--fill-digits);
+}
+
+/* Landscape layout matching actual iPhone StandBy screenshot */
 @media (orientation: landscape) {
   .timer-stage {
     flex-direction: row;
@@ -304,38 +365,38 @@ body.night-mode .start-btn {
   }
 
   .timer-controls {
-    gap: clamp(16px, 2.8vw, 24px);
-    padding-bottom: clamp(4px, 1.5vh, 14px);
-    flex-shrink: 0;
+    gap: clamp(18px, 2.8vw, 26px);
+    padding-bottom: clamp(6px, 1.8vh, 14px);
   }
 
-  .circle-btn {
-    width: clamp(68px, 22vh, 92px);
-    height: clamp(68px, 22vh, 92px);
+  .circle-visual,
+  .circle-hit {
+    width: clamp(82px, 27vh, 112px);
+    height: clamp(82px, 27vh, 112px);
   }
 
   .timer-readout {
     width: auto;
-    max-width: 68vw;
+    max-width: 66vw;
     align-items: flex-end;
     text-align: right;
     margin: 0;
   }
 
   .timer-label {
-    font-size: clamp(22px, 8vh, 42px);
+    font-size: clamp(20px, 7.2vh, 36px);
     margin-bottom: clamp(2px, 1vh, 8px);
     padding-right: 4px;
   }
 
   .timer-digits-svg {
     width: auto;
-    height: clamp(104px, 46vh, 240px);
-    max-width: 68vw;
+    height: clamp(104px, 46vh, 236px);
+    max-width: 66vw;
   }
 
   .timer-digits-svg.is-hours {
-    height: clamp(78px, 34vh, 175px);
+    height: clamp(78px, 34vh, 172px);
   }
 }
 
