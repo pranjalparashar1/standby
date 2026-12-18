@@ -1,10 +1,11 @@
 /**
- * Pure timer math, formatting, and state serialization.
+ * Pure timer math, formatting, and daily cumulative tracking.
  * Zero dependencies — shared between browser app.js and Node unit tests.
  */
 
 export const STORAGE_KEY = 'standby_timer_state_v2';
 export const PREFS_KEY = 'standby_prefs_v2';
+export const DAILY_KEY = 'standby_daily_total_v1';
 
 /**
  * Format remaining milliseconds for StandBy display.
@@ -65,7 +66,7 @@ export function getRemainingMs(state, nowMs = Date.now()) {
 }
 
 /**
- * Create a new running timer state.
+ * Create a new running timer state with loggedMs=0 for accurate cumulative tracking.
  */
 export function createRunningTimer(durationMs, nowMs = Date.now()) {
   const safeDuration = Math.max(1000, Math.round(durationMs));
@@ -74,6 +75,7 @@ export function createRunningTimer(durationMs, nowMs = Date.now()) {
     durationMs: safeDuration,
     endTimeMs: nowMs + safeDuration,
     remainingMs: safeDuration,
+    loggedMs: 0,
   };
 }
 
@@ -118,4 +120,42 @@ export function resumeTimerState(state, nowMs = Date.now()) {
     status: 'running',
     endTimeMs: nowMs + remainingMs,
   };
+}
+
+/**
+ * Compute unlogged elapsed milliseconds for the active session at `nowMs`.
+ * Stopping a 25m timer with 10m left returns 15m (excluding any paused time).
+ * Never double-counts once loggedMs is updated.
+ */
+export function computeUnloggedElapsedMs(state, nowMs = Date.now()) {
+  if (!state || state.status === 'idle' || !state.durationMs) return 0;
+  const remaining = getRemainingMs(state, nowMs);
+  const totalElapsed = Math.max(0, Math.min(state.durationMs, state.durationMs - remaining));
+  const alreadyLogged = Math.max(0, state.loggedMs ?? 0);
+  return Math.max(0, totalElapsed - alreadyLogged);
+}
+
+/**
+ * Return local calendar date key YYYY-MM-DD so daily total resets at local midnight.
+ */
+export function getLocalDateKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Format cumulative milliseconds cleanly for subtle home-screen summary.
+ * Examples: "0m", "15m", "1h 25m", "2h"
+ */
+export function formatCumulative(totalMs) {
+  const safeMs = Math.max(0, totalMs || 0);
+  const totalMinutes = Math.floor(safeMs / 60_000);
+  if (totalMinutes < 60) {
+    return `${totalMinutes}m`;
+  }
+  const hours = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
 }

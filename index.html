@@ -15,6 +15,8 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="180x180" href="icons/icon-light-180.png" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/png" sizes="180x180" href="icons/icon-180.png" media="(prefers-color-scheme: dark)" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -50,13 +52,22 @@
           <span>Retro Mode</span>
         </label>
       </div>
+
+      <button
+        id="daily-summary"
+        type="button"
+        class="daily-summary"
+        aria-label="Cumulative time spent today"
+      >
+        Today · 0m
+      </button>
     </div>
   </main>
 
   <!-- =========================================================
        STANDBY VIEW: Two-Layer Split-Color OLED Timer
        Base layer (dark bg / light digits) + clipped Fill layer
-       (accent bg / dark digits) for exact split sweep.
+       (accent bg / dark digits) for exact Apple split sweep.
        ========================================================= -->
   <section id="standby-view" class="standby-view hidden" aria-label="StandBy Timer">
     <!-- LAYER 1: Dark base (unfilled side) -->
@@ -65,13 +76,13 @@
         <div class="timer-controls">
           <div class="circle-visual circle-dark">
             <svg class="icon-svg js-pause-icon" viewBox="0 0 24 24">
-              <rect x="6" y="4" width="4.4" height="16" rx="1.4" fill="currentColor" />
-              <rect x="13.6" y="4" width="4.4" height="16" rx="1.4" fill="currentColor" />
+              <rect x="5.2" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" />
+              <rect x="13.8" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" />
             </svg>
           </div>
           <div class="circle-visual circle-dark">
             <svg class="icon-svg" viewBox="0 0 24 24">
-              <path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" />
+              <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
             </svg>
           </div>
         </div>
@@ -95,13 +106,13 @@
         <div class="timer-controls">
           <div class="circle-visual circle-fill">
             <svg class="icon-svg js-pause-icon" viewBox="0 0 24 24">
-              <rect x="6" y="4" width="4.4" height="16" rx="1.4" fill="currentColor" />
-              <rect x="13.6" y="4" width="4.4" height="16" rx="1.4" fill="currentColor" />
+              <rect x="5.2" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" />
+              <rect x="13.8" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" />
             </svg>
           </div>
           <div class="circle-visual circle-fill">
             <svg class="icon-svg" viewBox="0 0 24 24">
-              <path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" />
+              <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
             </svg>
           </div>
         </div>
