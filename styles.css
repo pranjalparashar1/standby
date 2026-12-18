@@ -1,10 +1,12 @@
 /* =========================================================
    StandBy — Pure OLED Split-Color Timer
-   Exact iPhone StandBy sweep: white on black -> black on amber.
+   Modes: Standard (iPhone StandBy), Night Mode (Red OLED),
+   and Retro Mode (Montreal Swiss-International Print).
    ========================================================= */
 
 :root {
   --bg: #000000;
+  --surface: #1c1c1e;
   --text: #ffffff;
   --text-muted: rgba(235, 235, 245, 0.55);
 
@@ -18,9 +20,10 @@
   --btn-dark-bg: rgba(58, 58, 60, 0.72);
   --btn-fill-bg: rgba(255, 149, 0, 0.58);
   --btn-icon: #ffffff;
+  --btn-fill-icon: #ffffff;
 
-  --font-sf: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
-  --font-rounded: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-sf: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-rounded: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
 
   --shift-x: 0px;
   --shift-y: 0px;
@@ -38,6 +41,24 @@ body.night-mode {
   --btn-dark-bg: rgba(54, 14, 14, 0.78);
   --btn-fill-bg: rgba(0, 0, 0, 0.28);
   --btn-icon: #ff3b30;
+  --btn-fill-icon: #ff3b30;
+}
+
+/* Retro Mode (Montreal / Swiss International Print) */
+body.retro-mode {
+  --bg: #141414;
+  --surface: #1e1e1e;
+  --text: #f2efe9;
+  --text-muted: rgba(242, 239, 233, 0.62);
+  --fill-bg: #d93829;
+  --dark-label: rgba(242, 239, 233, 0.62);
+  --fill-label: #141414;
+  --dark-digits: #f2efe9;
+  --fill-digits: #141414;
+  --btn-dark-bg: #222222;
+  --btn-fill-bg: #141414;
+  --btn-icon: #f2efe9;
+  --btn-fill-icon: #f2efe9;
 }
 
 *,
@@ -78,7 +99,7 @@ body {
 }
 
 /* =========================================================
-   SETUP SCREEN (Stacked unit labels so iOS <select> never clips)
+   SETUP SCREEN
    ========================================================= */
 
 .setup-view {
@@ -116,9 +137,14 @@ body {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  background: #1c1c1e;
+  background: var(--surface);
   border-radius: 14px;
   padding: 12px 6px 10px;
+}
+
+body.retro-mode .picker-col {
+  border-radius: 4px;
+  border: 1px solid rgba(242, 239, 233, 0.18);
 }
 
 .picker-col select {
@@ -166,22 +192,43 @@ body.night-mode .start-btn {
   color: #ffffff;
 }
 
-.night-option {
+body.retro-mode .start-btn {
+  border-radius: 4px;
+  background: #d93829;
+  color: #f2efe9;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.mode-options {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.mode-option {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-size: 15px;
   font-weight: 500;
   color: var(--text-muted);
   cursor: pointer;
 }
 
-.night-option input[type="checkbox"] {
+.mode-option input[type="checkbox"] {
   width: 18px;
   height: 18px;
   margin: 0;
   accent-color: #ff3b30;
   cursor: pointer;
+}
+
+body.retro-mode .mode-option input[type="checkbox"] {
+  accent-color: #d93829;
 }
 
 /* =========================================================
@@ -273,7 +320,21 @@ body.night-mode .start-btn {
 
 .circle-fill {
   background: var(--btn-fill-bg);
-  color: var(--btn-icon);
+  color: var(--btn-fill-icon);
+}
+
+/* Retro Mode: stark Swiss print buttons with crisp border */
+body.retro-mode .circle-visual,
+body.retro-mode .circle-hit {
+  border-radius: 6px;
+}
+
+body.retro-mode .circle-dark {
+  border: 1.5px solid rgba(242, 239, 233, 0.28);
+}
+
+body.retro-mode .circle-fill {
+  border: 1.5px solid #141414;
 }
 
 .circle-hit {
@@ -304,7 +365,7 @@ body.night-mode .start-btn {
   margin-bottom: auto;
 }
 
-/* ALL CAPS bold rounded label */
+/* ALL CAPS bold rounded label (standard) -> Swiss Neo-Grotesk hairline (retro) */
 .timer-label {
   font-family: var(--font-rounded);
   font-size: 26px;
@@ -312,6 +373,15 @@ body.night-mode .start-btn {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   margin-bottom: 6px;
+}
+
+body.retro-mode .timer-label {
+  font-family: var(--font-sf);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  border-bottom: 1.5px solid currentColor;
+  padding-bottom: 4px;
+  margin-bottom: 10px;
 }
 
 .layer-dark .timer-label {
@@ -322,7 +392,7 @@ body.night-mode .start-btn {
   color: var(--fill-label);
 }
 
-/* Sleek Medium San Francisco numerals with subtle corner rounding */
+/* Numerals */
 .timer-digits-svg {
   display: block;
   width: min(88vw, 440px);
@@ -342,6 +412,13 @@ body.night-mode .start-btn {
   paint-order: stroke fill;
 }
 
+/* Retro Mode: tight Swiss Neo-Grotesk tracking, razor-sharp edges (no rounded stroke) */
+body.retro-mode .timer-digits-text {
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  stroke-width: 0;
+}
+
 .layer-dark .timer-digits-text {
   fill: var(--dark-digits);
   stroke: var(--dark-digits);
@@ -352,7 +429,7 @@ body.night-mode .start-btn {
   stroke: var(--fill-digits);
 }
 
-/* Landscape layout matching actual iPhone StandBy screenshot */
+/* Landscape layout */
 @media (orientation: landscape) {
   .timer-stage {
     flex-direction: row;

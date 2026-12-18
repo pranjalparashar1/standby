@@ -40,20 +40,26 @@
 
       <button id="start-btn" type="button" class="start-btn">Start</button>
 
-      <label class="night-option">
-        <input id="pref-night-mode" type="checkbox" />
-        <span>Night Mode</span>
-      </label>
+      <div class="mode-options" role="group" aria-label="Display Modes">
+        <label class="mode-option">
+          <input id="pref-night-mode" type="checkbox" />
+          <span>Night Mode</span>
+        </label>
+        <label class="mode-option">
+          <input id="pref-retro-mode" type="checkbox" />
+          <span>Retro Mode</span>
+        </label>
+      </div>
     </div>
   </main>
 
   <!-- =========================================================
        STANDBY VIEW: Two-Layer Split-Color OLED Timer
-       Base layer (black bg / white digits) + clipped Fill layer
-       (golden-amber bg / black digits) for exact iOS split sweep.
+       Base layer (dark bg / light digits) + clipped Fill layer
+       (accent bg / dark digits) for exact split sweep.
        ========================================================= -->
   <section id="standby-view" class="standby-view hidden" aria-label="StandBy Timer">
-    <!-- LAYER 1: Dark OLED base (unfilled side) -->
+    <!-- LAYER 1: Dark base (unfilled side) -->
     <div class="standby-layer layer-dark" aria-hidden="true">
       <div class="timer-stage">
         <div class="timer-controls">
@@ -83,7 +89,7 @@
       </div>
     </div>
 
-    <!-- LAYER 2: Golden-amber filled layer (clipped dynamically by --progress) -->
+    <!-- LAYER 2: Clipped filled layer (sweeps via --progress) -->
     <div id="layer-fill" class="standby-layer layer-fill" aria-hidden="true">
       <div class="timer-stage">
         <div class="timer-controls">

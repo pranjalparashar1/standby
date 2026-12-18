@@ -28,6 +28,7 @@ const el = {
   selectSeconds: document.getElementById('select-seconds'),
   startBtn: document.getElementById('start-btn'),
   prefNightMode: document.getElementById('pref-night-mode'),
+  prefRetroMode: document.getElementById('pref-retro-mode'),
 
   standbyView: document.getElementById('standby-view'),
   layerFill: document.getElementById('layer-fill'),
@@ -81,7 +82,7 @@ function saveTimerState() {
 }
 
 function loadPrefs() {
-  const defaults = { nightMode: false };
+  const defaults = { nightMode: false, retroMode: false };
   try {
     const raw = localStorage.getItem(PREFS_KEY);
     if (raw) return { ...defaults, ...JSON.parse(raw) };
@@ -360,8 +361,10 @@ function populateSelects() {
 }
 
 function applyPrefs() {
-  document.body.classList.toggle('night-mode', prefs.nightMode);
-  el.prefNightMode.checked = prefs.nightMode;
+  document.body.classList.toggle('night-mode', Boolean(prefs.nightMode));
+  document.body.classList.toggle('retro-mode', Boolean(prefs.retroMode));
+  el.prefNightMode.checked = Boolean(prefs.nightMode);
+  el.prefRetroMode.checked = Boolean(prefs.retroMode);
 }
 
 function startBurnInShift() {
@@ -397,6 +400,14 @@ function bindEvents() {
 
   el.prefNightMode.addEventListener('change', (e) => {
     prefs.nightMode = e.target.checked;
+    if (prefs.nightMode) prefs.retroMode = false;
+    savePrefs();
+    applyPrefs();
+  });
+
+  el.prefRetroMode.addEventListener('change', (e) => {
+    prefs.retroMode = e.target.checked;
+    if (prefs.retroMode) prefs.nightMode = false;
     savePrefs();
     applyPrefs();
   });
