@@ -8,6 +8,7 @@ A small, dependency-free web app (PWA) that copies the look of the iPhone StandB
 - **When it ends**: the readout flashes seven times and the app returns to the setup screen.
 - **Keeps running**: the timer is stored with an end timestamp in `localStorage`, so it survives reloads; Screen Wake Lock keeps the display on, and the layout shifts by a pixel or two each minute to limit OLED burn-in.
 - **Offline**: a network-first service worker caches the app so it still opens without a connection.
+- **Automatic updates**: after a new version is deployed, the installed app picks it up the next time you open it or switch back to it, and reloads into it once no timer is running. There is no need to remove it from the Home Screen and add it again.
 
 ## Add to iPhone Home Screen
 1. Open `https://pranjalparashar1.github.io/standby/` in **Safari** on iPhone.
