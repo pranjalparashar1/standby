@@ -11,6 +11,21 @@
   <meta name="apple-mobile-web-app-title" content="StandBy" />
   <meta name="theme-color" content="#000000" />
   <meta name="color-scheme" content="dark" />
+  <script>
+    // Apply the saved look before the first paint, so the page (and the
+    // strips Safari draws around it) never flash in the wrong colours.
+    (function () {
+      var look = 'classic';
+      try {
+        var saved = JSON.parse(localStorage.getItem('standby_prefs_v2') || 'null') || {};
+        look = saved.look || (saved.retroMode ? 'retro' : saved.nightMode ? 'night' : 'classic');
+      } catch (e) {}
+      var colours = { classic: '#000000', night: '#000000', retro: '#141414' };
+      if (!colours[look]) look = 'classic';
+      document.documentElement.className = 'look-' + look;
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', colours[look]);
+    })();
+  </script>
   <title>StandBy</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
