@@ -1,13 +1,13 @@
 # StandBy
 
-Lightweight, zero-dependency iOS-native StandBy mode web app (PWA) that runs without plugging in your iPhone.
+A small, dependency-free web app (PWA) that copies the look of the iPhone StandBy timer, so you can use it without plugging your phone in.
 
-## Features
-- **Automatic Landscape StandBy**: Hold upright to pick a timer or adjust settings; rotate to landscape to launch pure OLED black StandBy mode.
-- **StandBy Timer**: Left-edge amber progress bar that drains smoothly, large circular Pause/Cancel buttons, massive `SF Pro Rounded` tabular numerals, quick landscape presets, timestamp-accurate countdown, `localStorage` persistence, and a Web Audio completion chime.
-- **StandBy Clock**: Swipe horizontally (native CSS scroll-snap) to switch between Timer and Clock (tap clock to toggle between Digital and Analog).
-- **Night Mode & OLED Safety**: Optional red OLED Night Mode, Screen Wake Lock (`navigator.wakeLock`), and subtle 60-second pixel drift.
-- **Instant Offline Launch**: Pure HTML/CSS/JS with a cache-first Service Worker and iOS Home Screen manifest.
+## What it does
+- **Setup screen**: pick hours, minutes and seconds, then press Start. Night Mode (red on black) and Retro Mode (Swiss print look) are optional toggles. A quiet `Today · Xm` line shows the time you have timed today; tap it to reset.
+- **Timer screen**: large numerals with Pause and Cancel buttons. The screen fills with colour as time passes (from the left in landscape, from the bottom in portrait), and the digits switch colour where the fill passes over them.
+- **When it ends**: the readout flashes seven times and the app returns to the setup screen.
+- **Keeps running**: the timer is stored with an end timestamp in `localStorage`, so it survives reloads; Screen Wake Lock keeps the display on, and the layout shifts by a pixel or two each minute to limit OLED burn-in.
+- **Offline**: a network-first service worker caches the app so it still opens without a connection.
 
 ## Add to iPhone Home Screen
 1. Open `https://pranjalparashar1.github.io/standby/` in **Safari** on iPhone.

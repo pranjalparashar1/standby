@@ -295,14 +295,6 @@ body.retro-mode .daily-summary {
   -webkit-clip-path: inset(calc((1 - var(--progress, 0)) * 100%) 0 0 0);
 }
 
-@media (orientation: landscape) {
-  .layer-fill {
-    /* Landscape: grows horizontally from left edge to right edge */
-    clip-path: inset(0 calc((1 - var(--progress, 0)) * 100%) 0 0);
-    -webkit-clip-path: inset(0 calc((1 - var(--progress, 0)) * 100%) 0 0);
-  }
-}
-
 .layer-hit {
   z-index: 3;
   background: transparent;
@@ -400,6 +392,7 @@ body.retro-mode .circle-fill {
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
+  white-space: nowrap;
   margin-bottom: 4px;
 }
 
@@ -423,7 +416,7 @@ body.retro-mode .timer-label {
 /* Numerals */
 .timer-digits-svg {
   display: block;
-  width: min(88vw, 440px);
+  width: min(100%, 440px);
   height: auto;
   overflow: visible;
 }
@@ -457,16 +450,24 @@ body.retro-mode .timer-digits-text {
   stroke: var(--fill-digits);
 }
 
-/* Landscape layout matched bar-for-bar to native iPhone StandBy */
+/* Landscape: buttons on the left keep their size, and the readout takes
+   whatever width is left. The digits scale down to fit that width (and are
+   capped in height), so they can never run past the safe area. */
 @media (orientation: landscape) {
+  .layer-fill {
+    /* Grows horizontally from left edge to right edge */
+    clip-path: inset(0 calc((1 - var(--progress, 0)) * 100%) 0 0);
+    -webkit-clip-path: inset(0 calc((1 - var(--progress, 0)) * 100%) 0 0);
+  }
+
   .timer-stage {
     flex-direction: row;
     align-items: flex-end;
-    justify-content: space-between;
+    gap: clamp(16px, 3vw, 32px);
     padding-top: max(18px, env(safe-area-inset-top, 18px));
-    padding-right: max(42px, calc(env(safe-area-inset-right, 20px) + 18px));
+    padding-right: max(24px, env(safe-area-inset-right, 24px));
     padding-bottom: max(30px, calc(env(safe-area-inset-bottom, 16px) + 14px));
-    padding-left: max(42px, calc(env(safe-area-inset-left, 20px) + 18px));
+    padding-left: max(24px, env(safe-area-inset-left, 24px));
   }
 
   .timer-controls {
@@ -481,8 +482,11 @@ body.retro-mode .timer-digits-text {
   }
 
   .timer-readout {
+    /* Take the remaining row width, and allow shrinking below the
+       digits' natural size (flex items default to min-width: auto). */
+    flex: 1 1 0;
+    min-width: 0;
     width: auto;
-    max-width: 64vw;
     align-items: flex-end;
     text-align: right;
     margin: 0;
@@ -495,13 +499,13 @@ body.retro-mode .timer-digits-text {
   }
 
   .timer-digits-svg {
-    width: auto;
-    height: clamp(112px, 49vh, 248px);
-    max-width: 64vw;
+    width: 100%;
+    height: auto;
+    max-height: clamp(112px, 49vh, 248px);
   }
 
   .timer-digits-svg.is-hours {
-    height: clamp(82px, 36vh, 178px);
+    max-height: clamp(82px, 36vh, 178px);
   }
 }
 
