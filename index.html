@@ -19,204 +19,75 @@
 </head>
 <body>
   <!-- =========================================================
-       PORTRAIT VIEW: Native iOS Launcher & Timer Setup
-       Automatically hidden when rotated to landscape (StandBy)
+       SETUP VIEW: Minimal timer picker -> straight into StandBy
        ========================================================= -->
-  <main id="portrait-view" class="portrait-view" aria-label="Timer Setup">
-    <header class="portrait-header">
-      <h1 class="portrait-title">StandBy</h1>
-      <button
-        id="enter-standby-btn"
-        type="button"
-        class="ios-pill-btn"
-        aria-label="Open StandBy view"
-      >
-        StandBy
-      </button>
-    </header>
-
-    <!-- Live mini-card shown only when a timer is active/paused/finished -->
-    <section id="portrait-active-card" class="ios-card active-card hidden" aria-live="polite">
-      <div class="active-card-meta">
-        <span id="portrait-active-label" class="active-card-label">Timer</span>
-        <span id="portrait-active-time" class="active-card-time">0:00</span>
+  <main id="setup-view" class="setup-view" aria-label="Set Timer">
+    <div class="setup-inner">
+      <div class="picker-row" role="group" aria-label="Timer Duration">
+        <label class="picker-col">
+          <select id="select-hours" aria-label="Hours"></select>
+          <span class="picker-unit">hr</span>
+        </label>
+        <label class="picker-col">
+          <select id="select-minutes" aria-label="Minutes"></select>
+          <span class="picker-unit">min</span>
+        </label>
+        <label class="picker-col">
+          <select id="select-seconds" aria-label="Seconds"></select>
+          <span class="picker-unit">sec</span>
+        </label>
       </div>
-      <div class="active-card-actions">
-        <button id="portrait-pause-btn" type="button" class="circle-btn circle-btn-sm" aria-label="Pause or resume timer">
-          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="6" y="4" width="4" height="16" rx="1.5" fill="currentColor" />
-            <rect x="14" y="4" width="4" height="16" rx="1.5" fill="currentColor" />
-          </svg>
-        </button>
-        <button id="portrait-cancel-btn" type="button" class="circle-btn circle-btn-sm" aria-label="Cancel timer">
-          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
-          </svg>
-        </button>
-      </div>
-    </section>
 
-    <section class="ios-section" aria-label="Quick Timers">
-      <h2 class="ios-section-title">Quick Timers</h2>
-      <div id="portrait-presets" class="preset-grid">
-        <button type="button" class="preset-btn" data-minutes="5">5<span>min</span></button>
-        <button type="button" class="preset-btn" data-minutes="10">10<span>min</span></button>
-        <button type="button" class="preset-btn" data-minutes="15">15<span>min</span></button>
-        <button type="button" class="preset-btn" data-minutes="25">25<span>min</span></button>
-        <button type="button" class="preset-btn" data-minutes="45">45<span>min</span></button>
-        <button type="button" class="preset-btn" data-minutes="60">60<span>min</span></button>
-      </div>
-    </section>
+      <button id="start-btn" type="button" class="start-btn">Start</button>
 
-    <section class="ios-section" aria-label="Custom Timer">
-      <h2 class="ios-section-title">Custom Duration</h2>
-      <div class="ios-card custom-picker-card">
-        <div class="native-select-row">
-          <label class="native-select-field">
-            <select id="select-hours" aria-label="Hours"></select>
-            <span>hr</span>
-          </label>
-          <label class="native-select-field">
-            <select id="select-minutes" aria-label="Minutes"></select>
-            <span>min</span>
-          </label>
-          <label class="native-select-field">
-            <select id="select-seconds" aria-label="Seconds"></select>
-            <span>sec</span>
-          </label>
-        </div>
-        <button id="start-custom-btn" type="button" class="ios-primary-btn">
-          Start Timer
-        </button>
-      </div>
-    </section>
-
-    <section class="ios-section" aria-label="StandBy Preferences">
-      <h2 class="ios-section-title">Display</h2>
-      <div class="ios-card settings-list">
-        <div class="settings-row">
-          <label for="pref-clock-style">Clock Style</label>
-          <select id="pref-clock-style" class="native-inline-select">
-            <option value="digital">Digital</option>
-            <option value="analog">Analog</option>
-          </select>
-        </div>
-        <div class="settings-row">
-          <label for="pref-night-mode">Night Mode (Red)</label>
-          <input id="pref-night-mode" type="checkbox" class="ios-switch" />
-        </div>
-        <div class="settings-row">
-          <label for="pref-24h">24-Hour Clock</label>
-          <input id="pref-24h" type="checkbox" class="ios-switch" />
-        </div>
-      </div>
-    </section>
-
-    <p class="rotate-hint">
-      Rotate iPhone to landscape for StandBy. Swipe left or right in StandBy to switch between Timer and Clock.
-    </p>
+      <label class="night-option">
+        <input id="pref-night-mode" type="checkbox" />
+        <span>Night Mode</span>
+      </label>
+    </div>
   </main>
 
   <!-- =========================================================
-       STANDBY VIEW: Full-Screen Landscape OLED Experience
-       Native CSS Scroll-Snap between Timer (Pane 1) & Clock (Pane 2)
+       STANDBY VIEW: Pure OLED Full-Screen Growing Timer
        ========================================================= -->
-  <div id="standby-view" class="standby-view" aria-label="StandBy Mode">
-    <!-- Subtle auto-hiding top-right utility bar -->
-    <div id="standby-hud" class="standby-hud" aria-label="StandBy Controls">
-      <div class="hud-presets" id="hud-presets" aria-label="Quick start timers">
-        <button type="button" class="hud-chip" data-minutes="5">5m</button>
-        <button type="button" class="hud-chip" data-minutes="10">10m</button>
-        <button type="button" class="hud-chip" data-minutes="15">15m</button>
-        <button type="button" class="hud-chip" data-minutes="25">25m</button>
-        <button type="button" class="hud-chip" data-minutes="45">45m</button>
-        <label class="hud-chip hud-select-wrap" aria-label="Custom minutes">
-          <select id="hud-custom-select" class="hud-native-select" aria-label="Pick custom timer">
-            <option value="" disabled selected>Custom</option>
-          </select>
-        </label>
+  <section id="standby-view" class="standby-view hidden" aria-label="StandBy Timer">
+    <!-- Full-screen progress fill: grows left->right (landscape) or bottom->top (portrait) -->
+    <div id="progress-fill" class="progress-fill" aria-hidden="true"></div>
+
+    <div id="timer-stage" class="timer-stage">
+      <!-- Pause/Resume & Cancel (X returns to setup) -->
+      <div class="timer-controls">
+        <button
+          id="pause-btn"
+          type="button"
+          class="circle-btn"
+          aria-label="Pause timer"
+        >
+          <svg id="pause-icon" class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" />
+            <rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" />
+          </svg>
+        </button>
+
+        <button
+          id="cancel-btn"
+          type="button"
+          class="circle-btn"
+          aria-label="Cancel timer and go back"
+        >
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+          </svg>
+        </button>
       </div>
-      <div class="hud-right-actions">
-        <button id="hud-night-btn" type="button" class="hud-chip" aria-pressed="false">Night</button>
-        <button id="hud-exit-btn" type="button" class="hud-chip hidden" aria-label="Exit StandBy">Done</button>
+
+      <!-- Right-aligned label + sharp San Francisco numerals -->
+      <div class="timer-readout" aria-live="off">
+        <div id="timer-label" class="timer-label">Timer</div>
+        <div id="timer-digits" class="timer-digits">25:00</div>
       </div>
     </div>
-
-    <!-- Native horizontal scroll-snap pager: Timer | Clock -->
-    <div id="standby-pager" class="standby-pager">
-      <!-- PANE 1: TIMER (Matches iPhone StandBy Live Activity Timer) -->
-      <section id="pane-timer" class="standby-pane timer-pane" aria-label="StandBy Timer">
-        <!-- Iconic left-edge orange vertical progress bar -->
-        <div class="timer-bar-track" aria-hidden="true">
-          <div id="timer-bar-fill" class="timer-bar-fill"></div>
-        </div>
-
-        <div id="timer-stage" class="timer-stage">
-          <!-- Bottom-left circular Pause & Cancel buttons -->
-          <div class="timer-controls">
-            <button
-              id="standby-pause-btn"
-              type="button"
-              class="circle-btn"
-              aria-label="Start or pause timer"
-            >
-              <svg id="standby-pause-icon" class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="6" y="4" width="4" height="16" rx="1.5" fill="currentColor" />
-                <rect x="14" y="4" width="4" height="16" rx="1.5" fill="currentColor" />
-              </svg>
-            </button>
-
-            <button
-              id="standby-cancel-btn"
-              type="button"
-              class="circle-btn"
-              aria-label="Cancel timer"
-            >
-              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
-              </svg>
-            </button>
-          </div>
-
-          <!-- Bottom-right Timer label + giant SF Pro Rounded numerals -->
-          <div class="timer-readout" aria-live="off">
-            <div id="standby-timer-label" class="timer-label">Timer</div>
-            <div id="standby-timer-digits" class="timer-digits">25:00</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- PANE 2: CLOCK (Digital & Analog) -->
-      <section id="pane-clock" class="standby-pane clock-pane" aria-label="StandBy Clock">
-        <div id="clock-stage" class="clock-stage">
-          <!-- Digital Clock -->
-          <div id="clock-digital" class="clock-digital">
-            <div id="clock-date-label" class="clock-date">FRI 18 DEC</div>
-            <div id="clock-digital-digits" class="clock-digits">12:00</div>
-          </div>
-
-          <!-- Analog Clock -->
-          <div id="clock-analog" class="clock-analog hidden">
-            <svg class="analog-svg" viewBox="0 0 200 200" role="img" aria-label="Analog clock">
-              <g id="analog-ticks"></g>
-              <line id="hand-hour" x1="100" y1="100" x2="100" y2="52" class="hand hand-hour" />
-              <line id="hand-minute" x1="100" y1="100" x2="100" y2="28" class="hand hand-minute" />
-              <line id="hand-second" x1="100" y1="116" x2="100" y2="22" class="hand hand-second" />
-              <circle cx="100" cy="100" r="4.5" class="center-pin" />
-              <circle cx="100" cy="100" r="2" class="center-pin-inner" />
-            </svg>
-            <div id="clock-analog-date" class="analog-date">FRI 18</div>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <!-- Subtle page indicator dots (Timer / Clock) -->
-    <div id="pager-dots" class="pager-dots" aria-hidden="true">
-      <span class="dot active" data-index="0"></span>
-      <span class="dot" data-index="1"></span>
-    </div>
-  </div>
+  </section>
 
   <script type="module" src="app.js"></script>
 </body>
