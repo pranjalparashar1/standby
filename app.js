@@ -3,6 +3,7 @@ import {
   PREFS_KEY,
   DAILY_KEY,
   formatRemaining,
+  computeElapsedProgress,
   getRemainingMs,
   createRunningTimer,
   pauseTimerState,
@@ -13,6 +14,7 @@ import {
 } from './timer-core.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
+const STEPPED_FILL_THRESHOLD_MS = 2 * 60 * 1000;
 
 const LOOKS = ['classic', 'night'];
 
@@ -324,10 +326,41 @@ function syncDigitSvgLayout(text, hasHours) {
 // changes, so they can never drift from the clock.
 // =========================================================
 
+function useSteppedFill() {
+  return timerState.durationMs >= STEPPED_FILL_THRESHOLD_MS;
+}
+
+function applyStaticFill(remainingMs) {
+  const progress = computeElapsedProgress(remainingMs, timerState.durationMs);
+  const remainingPct = (1 - progress) * 100;
+  const isLandscape = window.matchMedia('(orientation: landscape)').matches;
+  if (isLandscape) {
+    el.fillMask.style.transform = `translate3d(${-remainingPct}%, 0, 0)`;
+    el.fillInner.style.transform = `translate3d(${remainingPct}%, 0, 0)`;
+  } else {
+    el.fillMask.style.transform = `translate3d(0, ${remainingPct}%, 0)`;
+    el.fillInner.style.transform = `translate3d(0, ${-remainingPct}%, 0)`;
+  }
+}
+
 function syncFill() {
   fillAnimations.forEach((animation) => animation.cancel());
   fillAnimations = [];
-  if (timerState.status === 'idle' || typeof el.fillMask.animate !== 'function') return;
+  if (timerState.status === 'idle') {
+    el.fillMask.style.transform = '';
+    el.fillInner.style.transform = '';
+    return;
+  }
+
+  // Timers 2 minutes or longer step once per second with the digit tick so no
+  // continuous 60fps animation keeps the GPU compositor awake between seconds.
+  if (useSteppedFill() || typeof el.fillMask.animate !== 'function') {
+    applyStaticFill(getRemainingMs(timerState, Date.now()));
+    return;
+  }
+
+  el.fillMask.style.transform = '';
+  el.fillInner.style.transform = '';
 
   const isLandscape = window.matchMedia('(orientation: landscape)').matches;
   const axis = isLandscape ? 'X' : 'Y';
@@ -394,6 +427,10 @@ function render(nowMs) {
     recordElapsedToDaily(nowMs);
     saveTimerState();
     syncFill();
+  }
+
+  if (useSteppedFill()) {
+    applyStaticFill(remainingMs);
   }
 
   const formatted = formatRemaining(remainingMs);
