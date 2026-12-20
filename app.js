@@ -14,7 +14,7 @@ import {
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
 
-const LOOKS = ['classic', 'night', 'retro'];
+const LOOKS = ['classic', 'night'];
 
 let timerState = loadTimerState();
 let prefs = loadPrefs();
@@ -106,7 +106,6 @@ function loadPrefs() {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
     if (saved && LOOKS.includes(saved.look)) return { look: saved.look };
     // Older versions stored two separate switches
-    if (saved && saved.retroMode) return { look: 'retro' };
     if (saved && saved.nightMode) return { look: 'night' };
   } catch {
     // Ignore storage errors

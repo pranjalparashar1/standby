@@ -3,7 +3,7 @@
 ## Current State
 - **Repo**: `https://github.com/pranjalparashar1/standby` (default branch: `main`)
 - **Live URL**: `https://pranjalparashar1.github.io/standby/`
-- **Latest Release**: Android immersive fullscreen support (`display_override: ["fullscreen", "standalone"]` + Fullscreen API on Start/Exit) alongside iOS edge-to-edge standalone rendering, 120Hz `.look-thumb` slides (`420ms`), and open Retro numeral spacing.
+- **Latest Release**: Streamlined to **Classic** and **Night** looks only (2-way segmented toggle); Retro mode is preserved in Git history at tag `v-all-looks`.
 
 ## Next Steps
 1. **[User]** Verify on iPhone: smooth Classic / Night / Retro toggle & button morph, symmetrical look-picker pill, borderless Retro buttons, and 10x flash staying on screen with Replay vs. `×`.
@@ -20,6 +20,7 @@
 - **Icon & Industrial Design Craft**: One bold shape in hand-written SVG (no text, gradients, sparkles, or 3D), full-bleed solid square background (no transparency), ~60% canvas centered by eye, two colors at most (app's own palette), export `180x180` (`apple-touch-icon`) plus `192x192` and `512x512` in manifest.
 
 ## Changelog
+- **2026-12-20** (`chore/remove-retro-mode`): Tagged `v-all-looks` to preserve Retro mode in Git history, then removed Retro mode from `index.html`, `styles.css`, and `app.js` so the look picker is a clean 2-way Classic / Night switch.
 - **2026-12-20** (`feat/android-fullscreen`): Added `display_override: ["fullscreen", "standalone"]` to `manifest.webmanifest`, extended the full-bleed media query in `styles.css` to `(display-mode: fullscreen)`, and wired `requestFullscreen({ navigationUI: 'hide' })` on Start / `exitFullscreen()` on exit in `app.js` for immediate Android immersive fullscreen without affecting iOS.
 - **2026-12-18** (`fix/ios-pwa-bottom-chin`): Added `@media (display-mode: standalone)` `height: 100vh` on `html`, `body`, `.setup-view`, and `.standby-view` (`bottom: auto`) to eliminate the ~59px iOS WebKit bottom chin gap caused by `viewport-fit=cover` + `black-translucent` with `height: 100%` / `100dvh` / `inset: 0`.
 - **2026-12-18** (`polish/smooth-thumb-retro-tracking`): Replaced `:has(:checked)::before` with a dedicated GPU-composited `.look-thumb` driven by `html.look-*` to eliminate Safari pseudo-element frame drops between Classic and Night; slowed look transitions to `420ms` with iOS fluid deceleration (`cubic-bezier(0.32, 0.72, 0, 1)`); increased Retro timer numeral letter-spacing from `-0.05em` to `0.015em` so `0:00` digits no longer touch.

@@ -18,9 +18,9 @@
       var look = 'classic';
       try {
         var saved = JSON.parse(localStorage.getItem('standby_prefs_v2') || 'null') || {};
-        look = saved.look || (saved.retroMode ? 'retro' : saved.nightMode ? 'night' : 'classic');
+        look = saved.look || (saved.nightMode ? 'night' : 'classic');
       } catch (e) {}
-      var colours = { classic: '#000000', night: '#000000', retro: '#141414' };
+      var colours = { classic: '#000000', night: '#000000' };
       if (!colours[look]) look = 'classic';
       document.documentElement.className = 'look-' + look;
       document.querySelector('meta[name="theme-color"]').setAttribute('content', colours[look]);
@@ -66,10 +66,6 @@
         <label class="look-option">
           <input type="radio" name="look" value="night" />
           <span>Night</span>
-        </label>
-        <label class="look-option">
-          <input type="radio" name="look" value="retro" />
-          <span>Retro</span>
         </label>
       </div>
 
