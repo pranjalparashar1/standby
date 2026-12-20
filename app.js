@@ -220,7 +220,23 @@ function syncView() {
   }
 }
 
+function enterFullscreen() {
+  if (document.fullscreenElement) return;
+  if (window.matchMedia('(display-mode: fullscreen)').matches) return;
+  const root = document.documentElement;
+  if (typeof root.requestFullscreen === 'function') {
+    root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  }
+}
+
+function exitFullscreen() {
+  if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+
 function startTimer(durationMs) {
+  enterFullscreen();
   timerState = createRunningTimer(durationMs);
   saveTimerState();
   syncView();
@@ -243,6 +259,7 @@ function togglePauseOrReplay() {
 }
 
 function cancelAndExit() {
+  exitFullscreen();
   recordElapsedToDaily(Date.now());
   timerState = {
     status: 'idle',

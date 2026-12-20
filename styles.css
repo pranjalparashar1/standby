@@ -128,7 +128,7 @@ body {
 /* iOS standalone PWAs with viewport-fit=cover + black-translucent shift the
    viewport behind the status bar without growing 100% / 100dvh / fixed inset:0,
    leaving a ~59px chin gap at the bottom. 100vh spans the full physical screen. */
-@media (display-mode: standalone) {
+@media (display-mode: standalone), (display-mode: fullscreen) {
   html,
   body,
   .setup-view {
