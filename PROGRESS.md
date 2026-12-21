@@ -3,7 +3,7 @@
 ## Current State
 - **Repo**: `https://github.com/pranjalparashar1/standby` (default branch: `main`)
 - **Live URL**: `https://pranjalparashar1.github.io/standby/`
-- **Latest Release**: Streamlined to **Classic** and **Night** looks only (2-way segmented toggle); Retro mode is preserved in Git history at tag `v-all-looks`.
+- **Latest Release**: Added top mode icon bar (**Timer**, **Stopwatch**, **Counter**) with barebones full-screen OLED Stopwatch (no fill) and Counter (`+`, `−`, Reset, `×`) following StandBy's Classic / Night design language.
 
 ## Next Steps
 1. **[User]** Verify on iPhone: smooth Classic / Night / Retro toggle & button morph, symmetrical look-picker pill, borderless Retro buttons, and 10x flash staying on screen with Replay vs. `×`.
@@ -20,6 +20,7 @@
 - **Icon & Industrial Design Craft**: One bold shape in hand-written SVG (no text, gradients, sparkles, or 3D), full-bleed solid square background (no transparency), ~60% canvas centered by eye, two colors at most (app's own palette), export `180x180` (`apple-touch-icon`) plus `192x192` and `512x512` in manifest.
 
 ## Changelog
+- **2026-12-21** (`feat/stopwatch-and-counter`): Added top icon mode bar (**Timer**, **Stopwatch**, **Counter**) matching StandBy's design language; added barebones full-screen OLED Stopwatch (counts up cleanly without fill sweep, Pause/Resume + `×`, timestamp-persistent) and full-screen Counter (`+`, `−`, Reset, `×`, persisted count) with `formatElapsed` / `getStopwatchElapsedMs` unit tests.
 - **2026-12-20** (`chore/remove-retro-mode`): Tagged `v-all-looks` to preserve Retro mode in Git history, then removed Retro mode from `index.html`, `styles.css`, and `app.js` so the look picker is a clean 2-way Classic / Night switch.
 - **2026-12-20** (`feat/android-fullscreen`): Added `display_override: ["fullscreen", "standalone"]` to `manifest.webmanifest`, extended the full-bleed media query in `styles.css` to `(display-mode: fullscreen)`, and wired `requestFullscreen({ navigationUI: 'hide' })` on Start / `exitFullscreen()` on exit in `app.js` for immediate Android immersive fullscreen without affecting iOS.
 - **2026-12-18** (`fix/ios-pwa-bottom-chin`): Added `@media (display-mode: standalone)` `height: 100vh` on `html`, `body`, `.setup-view`, and `.standby-view` (`bottom: auto`) to eliminate the ~59px iOS WebKit bottom chin gap caused by `viewport-fit=cover` + `black-translucent` with `height: 100%` / `100dvh` / `inset: 0`.

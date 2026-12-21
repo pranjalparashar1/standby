@@ -12,6 +12,7 @@
   --text-faint: rgba(235, 235, 245, 0.38);
   --accent: #ff9f0a;
   --accent-text: #000000;
+  --mode-active: #ff9f0a;
   --segment: #48484a;
 
   /* Timer screen */
@@ -53,6 +54,7 @@
   --surface: #1a0a09;
   --accent: #b81d13;
   --accent-text: #ffffff;
+  --mode-active: #ff3b30;
   --segment: #3d0f0c;
   --fill-bg: #a8150d;
   --dark-label: rgba(255, 59, 48, 0.65);
@@ -140,21 +142,103 @@ body {
   width: 100%;
   height: 100dvh;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: max(20px, env(safe-area-inset-top, 20px))
+  justify-content: flex-start;
+  padding: max(20px, calc(env(safe-area-inset-top, 20px) + 12px))
     max(20px, env(safe-area-inset-right, 20px))
     max(20px, env(safe-area-inset-bottom, 20px))
     max(20px, env(safe-area-inset-left, 20px));
 }
 
+/* Top mode bar: Timer, Stopwatch, Counter */
+.mode-bar {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 12px;
+  flex-shrink: 0;
+  padding-top: 4px;
+}
+
+.mode-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-faint);
+  width: 56px;
+  height: 44px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color var(--dur-look) var(--ease-calm),
+    color var(--dur-look) var(--ease-calm),
+    transform 160ms var(--ease-calm);
+}
+.mode-btn:active {
+  transform: scale(0.93);
+}
+.mode-btn.is-active {
+  background: var(--surface);
+  color: var(--mode-active);
+}
+.mode-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mode-icon {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
 .setup-inner {
   width: 100%;
   max-width: 340px;
+  margin-top: auto;
+  margin-bottom: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 26px;
+}
+
+/* Preview card for Stopwatch & Counter matching picker-row height */
+.mode-preview {
+  width: 100%;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 12px 16px 10px;
+  transition: background-color var(--dur-look) var(--ease-calm);
+}
+
+.mode-preview-value {
+  font-family: var(--font-ui);
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  color: var(--text);
+  transition: color var(--dur-look) var(--ease-calm);
+}
+
+.mode-preview-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  transition: color var(--dur-look) var(--ease-calm);
 }
 
 .picker-row {
@@ -569,6 +653,84 @@ body {
   50% { opacity: 0.2; }
 }
 
+/* =========================================================
+   COUNTER SCREEN (Full-screen OLED)
+   ========================================================= */
+
+.counter-label {
+  color: var(--dark-label);
+}
+
+.counter-digits-text {
+  fill: var(--dark-digits);
+  stroke: var(--dark-digits);
+}
+
+.counter-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  flex-shrink: 0;
+}
+
+.counter-row-primary,
+.counter-row-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+
+.counter-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  width: 86px;
+  height: 86px;
+  border-radius: var(--radius-control);
+  background: var(--btn-dark-bg);
+  color: var(--btn-icon);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-calm), opacity 140ms var(--ease-calm);
+}
+.counter-btn:active {
+  transform: scale(0.93);
+  opacity: 0.85;
+}
+
+.counter-btn-accent {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.counter-btn-secondary {
+  width: 58px;
+  height: 58px;
+}
+
+@media (orientation: landscape) {
+  .counter-controls {
+    gap: clamp(12px, 3vh, 18px);
+    padding-bottom: clamp(8px, 2.4vh, 18px);
+  }
+
+  .counter-row-primary,
+  .counter-row-secondary {
+    gap: clamp(14px, 2.2vw, 20px);
+  }
+
+  .counter-btn,
+  .counter-btn-secondary {
+    width: clamp(64px, 22vh, 84px);
+    height: clamp(64px, 22vh, 84px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html,
   body,
@@ -579,6 +741,11 @@ body {
   .look-picker,
   .look-thumb,
   .look-option span,
+  .mode-btn,
+  .mode-preview,
+  .mode-preview-value,
+  .mode-preview-label,
+  .counter-btn,
   .daily-summary,
   .timer-stage {
     transition: none;

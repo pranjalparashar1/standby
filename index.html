@@ -36,11 +36,94 @@
 </head>
 <body>
   <!-- =========================================================
-       SETUP VIEW: Minimal timer picker -> straight into StandBy
+       SETUP VIEW: Top mode bar + minimal controls -> StandBy
        ========================================================= -->
-  <main id="setup-view" class="setup-view" aria-label="Set Timer">
+  <main id="setup-view" class="setup-view" aria-label="StandBy Setup">
+    <nav class="mode-bar" role="tablist" aria-label="Mode">
+      <button
+        type="button"
+        class="mode-btn is-active"
+        role="tab"
+        aria-selected="true"
+        aria-label="Timer"
+        data-mode="timer"
+      >
+        <svg class="mode-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 3.5a8.5 8.5 0 1 1-6.01 2.49"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+          />
+          <path
+            d="M12 12l3.8-3.8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+          />
+          <circle cx="12" cy="12" r="1.4" fill="currentColor" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        class="mode-btn"
+        role="tab"
+        aria-selected="false"
+        aria-label="Stopwatch"
+        data-mode="stopwatch"
+      >
+        <svg class="mode-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M9.5 2.75h5M12 2.75v2.6M18.2 6.8l1.4-1.4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+          />
+          <circle
+            cx="12"
+            cy="13.25"
+            r="7.75"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+          />
+          <path
+            d="M12 13.25V8.9"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+          />
+          <circle cx="12" cy="13.25" r="1.35" fill="currentColor" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        class="mode-btn"
+        role="tab"
+        aria-selected="false"
+        aria-label="Counter"
+        data-mode="counter"
+      >
+        <svg class="mode-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 4.5v8M8 8.5h8M8 18h8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.3"
+            stroke-linecap="round"
+          />
+        </svg>
+      </button>
+    </nav>
+
     <div class="setup-inner">
-      <div class="picker-row" role="group" aria-label="Timer Duration">
+      <div id="timer-setup-panel" class="picker-row" role="group" aria-label="Timer Duration">
         <label class="picker-col">
           <select id="select-hours" aria-label="Hours"></select>
           <span class="picker-unit">hr</span>
@@ -53,6 +136,16 @@
           <select id="select-seconds" aria-label="Seconds"></select>
           <span class="picker-unit">sec</span>
         </label>
+      </div>
+
+      <div id="stopwatch-setup-panel" class="mode-preview hidden" aria-label="Stopwatch Ready">
+        <span class="mode-preview-value">0:00</span>
+        <span class="mode-preview-label">Stopwatch</span>
+      </div>
+
+      <div id="counter-setup-panel" class="mode-preview hidden" aria-label="Counter Ready">
+        <span id="counter-setup-value" class="mode-preview-value">0</span>
+        <span class="mode-preview-label">Counter</span>
       </div>
 
       <button id="start-btn" type="button" class="start-btn">Start</button>
@@ -81,14 +174,11 @@
   </main>
 
   <!-- =========================================================
-       STANDBY VIEW
-       The base layer shows the unfilled screen. The fill layer is a
-       copy of the same stage in the fill colours, revealed by sliding
-       a mask over it (transforms only, so the sweep runs on the GPU).
-       The fill copy is cloned from the base stage by app.js, so the two
-       always line up exactly. The hit layer holds the real buttons.
+       STANDBY VIEW (Timer + Stopwatch)
+       For Timer: base layer + GPU-masked fill copy.
+       For Stopwatch: base layer only (no fill sweep).
        ========================================================= -->
-  <section id="standby-view" class="standby-view hidden" aria-label="StandBy Timer">
+  <section id="standby-view" class="standby-view hidden" aria-label="StandBy Display">
     <div class="standby-layer layer-dark" aria-hidden="true">
       <div id="base-stage" class="timer-stage">
         <div class="timer-controls">
@@ -125,12 +215,59 @@
     <div class="standby-layer layer-hit">
       <div class="timer-stage">
         <div class="timer-controls">
-          <button id="pause-btn" type="button" class="circle-hit" aria-label="Pause timer"></button>
-          <button id="cancel-btn" type="button" class="circle-hit" aria-label="Cancel timer and go back"></button>
+          <button id="pause-btn" type="button" class="circle-hit" aria-label="Pause"></button>
+          <button id="cancel-btn" type="button" class="circle-hit" aria-label="Cancel and go back"></button>
         </div>
         <div class="timer-readout">
           <span id="sr-readout" class="sr-only">25:00</span>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       COUNTER VIEW (Full-screen OLED Counter)
+       ========================================================= -->
+  <section id="counter-view" class="standby-view counter-view hidden" aria-label="StandBy Counter">
+    <div class="timer-stage counter-stage">
+      <div class="counter-controls">
+        <div class="counter-row-primary">
+          <button id="counter-dec-btn" type="button" class="counter-btn" aria-label="Decrease count">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5.5 12h13" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button id="counter-inc-btn" type="button" class="counter-btn counter-btn-accent" aria-label="Increase count">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5.5v13M5.5 12h13" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+        <div class="counter-row-secondary">
+          <button id="counter-reset-btn" type="button" class="counter-btn counter-btn-secondary" aria-label="Reset count">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5a7 7 0 1 1-6.1 3.6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" />
+              <path d="M12 1.8v6.4l-4.8-3.2z" fill="currentColor" />
+            </svg>
+          </button>
+          <button id="counter-exit-btn" type="button" class="counter-btn counter-btn-secondary" aria-label="Exit counter">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="timer-readout">
+        <div class="timer-label counter-label">Counter</div>
+        <svg
+          id="counter-digits-svg"
+          class="timer-digits-svg"
+          viewBox="0 0 376 164"
+          preserveAspectRatio="xMidYMid meet"
+        >
+          <text id="counter-digits-text" class="timer-digits-text counter-digits-text" x="188" y="142" text-anchor="middle">0</text>
+        </svg>
       </div>
     </div>
   </section>
