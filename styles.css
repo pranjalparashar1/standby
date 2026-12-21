@@ -1,7 +1,5 @@
 /* =========================================================
-   StandBy: a full-screen timer in the style of iPhone StandBy.
-   Looks: Classic (Apple's amber) and Night (Apple's red night view).
-   Each look only sets the variables below.
+   StandBy: Classic OLED Timer, Stopwatch, and Counter.
    ========================================================= */
 
 :root {
@@ -12,10 +10,8 @@
   --text-faint: rgba(235, 235, 245, 0.38);
   --accent: #ff9f0a;
   --accent-text: #000000;
-  --mode-active: #ff9f0a;
-  --segment: #48484a;
 
-  /* Timer screen */
+  /* Full-screen StandBy display */
   --fill-bg: #ffbe00;
   --dark-label: #8e8e93;
   --fill-label: #cc6d00;
@@ -31,40 +27,15 @@
   --label-transform: uppercase;
   --label-tracking: 0.03em;
   --radius-control: 50%;
-  --segment-text: var(--text);
-  --hairline: transparent;
 
   --font-ui: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-label: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
   --font-digits: var(--font-ui);
 
   --ease-calm: cubic-bezier(0.25, 0.1, 0.25, 1);
-  --ease-slide: cubic-bezier(0.32, 0.72, 0, 1);
-  --dur-look: 420ms;
 
   --shift-x: 0px;
   --shift-y: 0px;
-}
-
-/* Night: Apple's red-on-black night view */
-.look-night {
-  --text: #ff3b30;
-  --text-muted: rgba(255, 59, 48, 0.65);
-  --text-faint: rgba(255, 59, 48, 0.45);
-  --surface: #1a0a09;
-  --accent: #b81d13;
-  --accent-text: #ffffff;
-  --mode-active: #ff3b30;
-  --segment: #3d0f0c;
-  --fill-bg: #a8150d;
-  --dark-label: rgba(255, 59, 48, 0.65);
-  --fill-label: rgba(0, 0, 0, 0.55);
-  --dark-digits: #ff3b30;
-  --fill-digits: #000000;
-  --btn-dark-bg: rgba(54, 14, 14, 0.78);
-  --btn-fill-bg: rgba(0, 0, 0, 0.28);
-  --btn-icon: #ff3b30;
-  --btn-fill-icon: #ff3b30;
 }
 
 *,
@@ -89,8 +60,6 @@ body {
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
-  transition: background-color var(--dur-look) var(--ease-calm),
-    color var(--dur-look) var(--ease-calm);
 }
 
 /* iOS standalone PWAs with viewport-fit=cover + black-translucent shift the
@@ -122,7 +91,6 @@ body {
   white-space: nowrap;
 }
 
-/* Both screens fade in when shown, instead of cutting */
 @keyframes view-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -130,11 +98,11 @@ body {
 
 .setup-view,
 .standby-view {
-  animation: view-in 420ms var(--ease-calm) both;
+  animation: view-in 360ms var(--ease-calm) both;
 }
 
 /* =========================================================
-   SETUP SCREEN
+   MAIN SCREEN: Mode bar + Native iOS Horizontal Swipe Pager
    ========================================================= */
 
 .setup-view {
@@ -144,23 +112,21 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  padding: max(20px, calc(env(safe-area-inset-top, 20px) + 12px))
-    max(20px, env(safe-area-inset-right, 20px))
-    max(20px, env(safe-area-inset-bottom, 20px))
-    max(20px, env(safe-area-inset-left, 20px));
+  justify-content: space-between;
+  padding-top: max(20px, calc(env(safe-area-inset-top, 20px) + 12px));
+  padding-bottom: max(18px, calc(env(safe-area-inset-bottom, 16px) + 8px));
 }
 
 /* Top mode bar: Timer, Stopwatch, Counter */
 .mode-bar {
   width: 100%;
   max-width: 340px;
+  padding: 4px 20px 0;
   display: flex;
   align-items: center;
   justify-content: space-evenly;
   gap: 12px;
   flex-shrink: 0;
-  padding-top: 4px;
 }
 
 .mode-btn {
@@ -176,8 +142,8 @@ body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color var(--dur-look) var(--ease-calm),
-    color var(--dur-look) var(--ease-calm),
+  transition: background-color 280ms var(--ease-calm),
+    color 280ms var(--ease-calm),
     transform 160ms var(--ease-calm);
 }
 .mode-btn:active {
@@ -185,7 +151,7 @@ body {
 }
 .mode-btn.is-active {
   background: var(--surface);
-  color: var(--mode-active);
+  color: var(--accent);
 }
 .mode-btn:focus-visible {
   outline: 2px solid var(--accent);
@@ -198,49 +164,46 @@ body {
   display: block;
 }
 
+/* Native UIScrollView-backed horizontal swipe pager */
+.mode-pager {
+  flex: 1 1 0;
+  width: 100%;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.mode-pager::-webkit-scrollbar {
+  display: none;
+}
+
+.mode-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 max(20px, env(safe-area-inset-right, 20px))
+    0 max(20px, env(safe-area-inset-left, 20px));
+}
+
 .setup-inner {
   width: 100%;
   max-width: 340px;
-  margin-top: auto;
-  margin-bottom: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 26px;
 }
 
-/* Preview card for Stopwatch & Counter matching picker-row height */
-.mode-preview {
-  width: 100%;
-  min-height: 76px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  background: var(--surface);
-  border-radius: 14px;
-  padding: 12px 16px 10px;
-  transition: background-color var(--dur-look) var(--ease-calm);
-}
-
-.mode-preview-value {
-  font-family: var(--font-ui);
-  font-size: 28px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.15;
-  color: var(--text);
-  transition: color var(--dur-look) var(--ease-calm);
-}
-
-.mode-preview-label {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-muted);
-  transition: color var(--dur-look) var(--ease-calm);
-}
-
+/* Timer duration pickers */
 .picker-row {
   width: 100%;
   display: grid;
@@ -258,10 +221,6 @@ body {
   background: var(--surface);
   border-radius: 14px;
   padding: 12px 6px 10px;
-  box-shadow: inset 0 0 0 1px var(--hairline);
-  transition: background-color var(--dur-look) var(--ease-calm),
-    border-radius var(--dur-look) var(--ease-calm),
-    box-shadow var(--dur-look) var(--ease-calm);
 }
 
 .picker-col select {
@@ -277,18 +236,15 @@ body {
   text-align-last: center;
   outline: none;
   cursor: pointer;
-  transition: color var(--dur-look) var(--ease-calm);
 }
 
 .picker-unit {
   font-size: 13px;
   font-weight: 500;
   color: var(--text-muted);
-  transition: color var(--dur-look) var(--ease-calm);
 }
 
-/* Pill radius is 28px (exact half of ~54px height, not 999px) so morphing
-   to Retro's 4px corners animates evenly across the entire transition. */
+/* Primary amber pill button */
 .start-btn {
   appearance: none;
   -webkit-appearance: none;
@@ -302,18 +258,14 @@ body {
   font-weight: 600;
   padding: 16px 24px;
   cursor: pointer;
-  transition: background-color var(--dur-look) var(--ease-calm),
-    color var(--dur-look) var(--ease-calm),
-    border-radius var(--dur-look) var(--ease-calm),
-    transform 160ms var(--ease-calm),
-    opacity 160ms var(--ease-calm);
+  transition: transform 160ms var(--ease-calm), opacity 160ms var(--ease-calm);
 }
 .start-btn:active {
   transform: scale(0.98);
   opacity: 0.85;
 }
 
-/* A short shake when Start is pressed with nothing set */
+/* A short shake when Start is pressed with 00:00:00 set */
 @keyframes nudge {
   0%, 100% { transform: translateX(0); }
   20% { transform: translateX(-7px); }
@@ -325,99 +277,109 @@ body {
   animation: nudge 360ms var(--ease-calm);
 }
 
-/* Two-way look picker: Classic, Night.
-   Concentric 12px outer / 4px inset / 8px inner radius keeps the sliding
-   thumb visually symmetrical at every stop, and pure CSS transitions avoid
-   the stop-start stutter of View Transitions fighting CSS transforms. */
-.look-picker {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+/* Inline Stopwatch & Counter readout card (tap to expand full screen) */
+.inline-readout-card {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
   width: 100%;
-  padding: 4px;
-  border-radius: 12px;
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-  transition: background-color var(--dur-look) var(--ease-calm),
-    border-radius var(--dur-look) var(--ease-calm),
-    box-shadow var(--dur-look) var(--ease-calm);
-}
-
-.look-thumb {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc((100% - 8px) / 2);
-  border-radius: 8px;
-  background: var(--segment);
-  pointer-events: none;
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  will-change: transform;
-  transition: transform var(--dur-look) var(--ease-slide),
-    background-color var(--dur-look) var(--ease-calm),
-    border-radius var(--dur-look) var(--ease-calm);
-}
-.look-night .look-thumb {
-  transform: translate3d(100%, 0, 0);
-}
-
-.look-option {
-  position: relative;
-  z-index: 1;
+  border-radius: 18px;
+  padding: 18px 20px 16px;
+  color: var(--text);
   cursor: pointer;
+  transition: transform 160ms var(--ease-calm), opacity 160ms var(--ease-calm);
+}
+.inline-readout-card:active {
+  transform: scale(0.98);
+  opacity: 0.88;
 }
 
-.look-option input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.look-option span {
-  display: block;
-  padding: 9px 4px;
-  border-radius: 8px;
-  text-align: center;
-  font-size: 15px;
+.inline-readout-value {
+  font-family: var(--font-ui);
+  font-size: 52px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: var(--text);
+}
+
+.inline-readout-label {
+  font-family: var(--font-label);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--text-muted);
-  transition: color var(--dur-look) var(--ease-calm);
 }
 
-.look-option input:checked + span {
-  color: var(--segment-text);
+/* Inline circular controls for active Stopwatch & Counter */
+.inline-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
 }
 
-.look-option input:focus-visible + span {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+.inline-circle-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--btn-dark-bg);
+  color: var(--btn-icon);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-calm), opacity 140ms var(--ease-calm);
+}
+.inline-circle-btn:active {
+  transform: scale(0.93);
+  opacity: 0.85;
 }
 
-/* Quiet daily total */
+.inline-circle-accent {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.inline-circle-small {
+  width: 54px;
+  height: 54px;
+}
+
+/* Quiet daily total tucked near the bottom of the screen */
 .daily-summary {
   appearance: none;
   -webkit-appearance: none;
   border: none;
   background: transparent;
-  padding: 4px 10px;
-  margin-top: 2px;
+  padding: 6px 14px;
+  flex-shrink: 0;
   font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--text-faint);
   cursor: pointer;
-  transition: color var(--dur-look) var(--ease-calm);
 }
 .daily-summary:active {
   color: var(--text-muted);
 }
 
 /* =========================================================
-   TIMER SCREEN
+   FULL-SCREEN STANDBY VIEW (Timer + Expanded Stopwatch)
    ========================================================= */
 
 .standby-view {
@@ -438,10 +400,6 @@ body {
   pointer-events: none;
 }
 
-/* The fill sweep: the mask slides in from one edge while its content
-   slides the same distance the other way, so the content stays put and
-   only the visible part grows. app.js drives both with the Web
-   Animations API, which runs transforms on the GPU without repainting. */
 .layer-fill {
   z-index: 2;
   overflow: hidden;
@@ -471,7 +429,6 @@ body {
   z-index: 3;
 }
 
-/* The same stage geometry is used on every layer */
 .timer-stage {
   position: relative;
   width: 100%;
@@ -484,7 +441,6 @@ body {
     max(24px, env(safe-area-inset-right, 24px))
     max(44px, calc(env(safe-area-inset-bottom, 20px) + 24px))
     max(24px, env(safe-area-inset-left, 24px));
-  /* Small OLED burn-in drift, eased so it never jumps */
   transform: translate3d(var(--shift-x), var(--shift-y), 0);
   transition: transform 6s var(--ease-calm);
 }
@@ -591,9 +547,6 @@ body {
   stroke: var(--fill-digits);
 }
 
-/* Landscape: buttons on the left keep their size, and the readout takes
-   whatever width is left. The digits scale down to fit that width (and are
-   capped in height), so they can never run past the safe area. */
 @media (orientation: landscape) {
   .timer-stage {
     flex-direction: row;
@@ -642,8 +595,6 @@ body {
   }
 }
 
-/* When the timer ends, the readout flashes 10 times and stays on screen
-   so the user can tap Replay or X. */
 .standby-view.is-finished .timer-readout {
   animation: standby-pulse 0.85s ease-in-out 10;
 }
@@ -654,7 +605,7 @@ body {
 }
 
 /* =========================================================
-   COUNTER SCREEN (Full-screen OLED)
+   FULL-SCREEN COUNTER VIEW
    ========================================================= */
 
 .counter-label {
@@ -732,21 +683,14 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html,
-  body,
-  .picker-col,
-  .picker-col select,
-  .picker-unit,
-  .start-btn,
-  .look-picker,
-  .look-thumb,
-  .look-option span,
+  .mode-pager {
+    scroll-behavior: auto;
+  }
   .mode-btn,
-  .mode-preview,
-  .mode-preview-value,
-  .mode-preview-label,
+  .start-btn,
+  .inline-readout-card,
+  .inline-circle-btn,
   .counter-btn,
-  .daily-summary,
   .timer-stage {
     transition: none;
   }

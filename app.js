@@ -17,14 +17,13 @@ import {
 } from './timer-core.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
-
-const LOOKS = ['classic', 'night'];
 const MODES = ['timer', 'stopwatch', 'counter'];
 
 let timerState = loadTimerState();
 let stopwatchState = loadStopwatchState();
 let counterState = loadCounterState();
 let prefs = loadPrefs();
+let stopwatchExpanded = false;
 let wakeLock = null;
 let tickTimeoutId = null;
 let fillAnimations = [];
@@ -33,6 +32,7 @@ let lastCounterLayoutKey = '';
 let lastDigitsText = '';
 let lastLabelText = '';
 let lastButtonMode = '';
+let scrollSyncRaf = null;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -46,29 +46,44 @@ document
 const el = {
   setupView: document.getElementById('setup-view'),
   modeButtons: Array.from(document.querySelectorAll('.mode-btn')),
+  modePager: document.getElementById('mode-pager'),
   timerSetupPanel: document.getElementById('timer-setup-panel'),
-  stopwatchSetupPanel: document.getElementById('stopwatch-setup-panel'),
-  counterSetupPanel: document.getElementById('counter-setup-panel'),
-  counterSetupValue: document.getElementById('counter-setup-value'),
   selectHours: document.getElementById('select-hours'),
   selectMinutes: document.getElementById('select-minutes'),
   selectSeconds: document.getElementById('select-seconds'),
   startBtn: document.getElementById('start-btn'),
-  lookInputs: Array.from(document.querySelectorAll('input[name="look"]')),
   dailySummary: document.getElementById('daily-summary'),
 
+  // Inline Stopwatch
+  stopwatchReadoutBtn: document.getElementById('stopwatch-readout-btn'),
+  stopwatchInlineDigits: document.getElementById('stopwatch-inline-digits'),
+  stopwatchInlineLabel: document.getElementById('stopwatch-inline-label'),
+  stopwatchStartBtn: document.getElementById('stopwatch-start-btn'),
+  stopwatchActiveControls: document.getElementById('stopwatch-active-controls'),
+  stopwatchPauseBtn: document.getElementById('stopwatch-pause-btn'),
+  stopwatchPauseIcon: document.getElementById('stopwatch-pause-icon'),
+  stopwatchResetBtn: document.getElementById('stopwatch-reset-btn'),
+
+  // Inline Counter
+  counterReadoutBtn: document.getElementById('counter-readout-btn'),
+  counterInlineValue: document.getElementById('counter-inline-value'),
+  counterInlineInc: document.getElementById('counter-inline-inc'),
+  counterInlineDec: document.getElementById('counter-inline-dec'),
+  counterInlineReset: document.getElementById('counter-inline-reset'),
+
+  // Full-screen StandBy (Timer + Expanded Stopwatch)
   standbyView: document.getElementById('standby-view'),
   fillMask: document.getElementById('fill-mask'),
   fillInner: document.getElementById('fill-inner'),
   pauseBtn: document.getElementById('pause-btn'),
   cancelBtn: document.getElementById('cancel-btn'),
   srReadout: document.getElementById('sr-readout'),
-
   pauseIcons: Array.from(document.querySelectorAll('.js-pause-icon')),
   timerLabels: Array.from(document.querySelectorAll('.js-timer-label')),
   digitsSvgs: Array.from(document.querySelectorAll('.js-digits-svg')),
   digitsTexts: Array.from(document.querySelectorAll('.js-timer-digits')),
 
+  // Full-screen Counter
   counterView: document.getElementById('counter-view'),
   counterDigitsSvg: document.getElementById('counter-digits-svg'),
   counterDigitsText: document.getElementById('counter-digits-text'),
@@ -175,19 +190,13 @@ function saveCounterState() {
 function loadPrefs() {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
-    if (saved) {
-      const look = LOOKS.includes(saved.look)
-        ? saved.look
-        : saved.nightMode
-          ? 'night'
-          : 'classic';
-      const mode = MODES.includes(saved.mode) ? saved.mode : 'timer';
-      return { look, mode };
+    if (saved && MODES.includes(saved.mode)) {
+      return { mode: saved.mode };
     }
   } catch {
     // Ignore storage errors
   }
-  return { look: 'classic', mode: 'timer' };
+  return { mode: 'timer' };
 }
 
 function savePrefs() {
@@ -250,9 +259,9 @@ function renderDailySummary() {
 
 function getActiveScreen() {
   if (timerState.status !== 'idle') return 'timer';
-  if (stopwatchState.status !== 'idle') return 'stopwatch';
-  if (counterState.active) return 'counter';
-  return 'setup';
+  if (stopwatchExpanded) return 'stopwatch-full';
+  if (counterState.active) return 'counter-full';
+  return 'main';
 }
 
 async function requestWakeLock() {
@@ -285,8 +294,8 @@ function syncWakeLock() {
   const screen = getActiveScreen();
   const shouldKeepAwake =
     (screen === 'timer' && (timerState.status === 'running' || timerState.status === 'finished')) ||
-    (screen === 'stopwatch' && stopwatchState.status === 'running') ||
-    screen === 'counter';
+    stopwatchState.status === 'running' ||
+    screen === 'counter-full';
   if (shouldKeepAwake) {
     requestWakeLock();
   } else {
@@ -315,16 +324,18 @@ function exitFullscreen() {
 
 function syncView() {
   const screen = getActiveScreen();
-  el.setupView.classList.toggle('hidden', screen !== 'setup');
-  el.standbyView.classList.toggle('hidden', screen !== 'timer' && screen !== 'stopwatch');
-  el.counterView.classList.toggle('hidden', screen !== 'counter');
+  el.setupView.classList.toggle('hidden', screen !== 'main');
+  el.standbyView.classList.toggle('hidden', screen !== 'timer' && screen !== 'stopwatch-full');
+  el.counterView.classList.toggle('hidden', screen !== 'counter-full');
   el.fillMask.classList.toggle('hidden', screen !== 'timer');
 
-  if (screen === 'setup') {
+  if (screen === 'main') {
     renderDailySummary();
-    el.counterSetupValue.textContent = String(counterState.count);
+    renderInlineStopwatch(Date.now());
+    renderCounter();
+    scrollPagerToMode(prefs.mode, false);
     reloadIfSafe();
-  } else if (screen === 'counter') {
+  } else if (screen === 'counter-full') {
     renderCounter();
   }
 }
@@ -342,20 +353,61 @@ function startTimer(durationMs) {
   refresh();
 }
 
-function startStopwatch() {
-  enterFullscreen();
+function startStopwatchInline() {
   stopwatchState = {
     status: 'running',
     startedAtMs: Date.now(),
     accumulatedMs: 0,
   };
   saveStopwatchState();
+  syncWakeLock();
+  refresh();
+}
+
+function toggleStopwatchPause() {
+  const now = Date.now();
+  if (stopwatchState.status === 'idle') {
+    startStopwatchInline();
+    return;
+  }
+  if (stopwatchState.status === 'running') {
+    stopwatchState = {
+      status: 'paused',
+      startedAtMs: null,
+      accumulatedMs: getStopwatchElapsedMs(stopwatchState, now),
+    };
+  } else if (stopwatchState.status === 'paused') {
+    stopwatchState = {
+      status: 'running',
+      startedAtMs: now,
+      accumulatedMs: stopwatchState.accumulatedMs,
+    };
+  }
+  saveStopwatchState();
+  syncWakeLock();
+  refresh();
+}
+
+function resetStopwatch() {
+  stopwatchState = {
+    status: 'idle',
+    startedAtMs: null,
+    accumulatedMs: 0,
+  };
+  saveStopwatchState();
+  syncWakeLock();
+  refresh();
+}
+
+function expandStopwatch() {
+  enterFullscreen();
+  stopwatchExpanded = true;
   syncView();
   syncWakeLock();
   refresh();
 }
 
-function openCounter() {
+function expandCounter() {
   enterFullscreen();
   counterState = { ...counterState, active: true };
   saveCounterState();
@@ -375,25 +427,11 @@ function togglePauseOrReplay() {
       return;
     }
     saveTimerState();
-  } else if (screen === 'stopwatch') {
-    const now = Date.now();
-    if (stopwatchState.status === 'running') {
-      stopwatchState = {
-        status: 'paused',
-        startedAtMs: null,
-        accumulatedMs: getStopwatchElapsedMs(stopwatchState, now),
-      };
-    } else if (stopwatchState.status === 'paused') {
-      stopwatchState = {
-        status: 'running',
-        startedAtMs: now,
-        accumulatedMs: stopwatchState.accumulatedMs,
-      };
-    }
-    saveStopwatchState();
+    syncWakeLock();
+    refresh();
+  } else if (screen === 'stopwatch-full') {
+    toggleStopwatchPause();
   }
-  syncWakeLock();
-  refresh();
 }
 
 function cancelAndExit() {
@@ -411,25 +449,20 @@ function cancelAndExit() {
     };
     saveTimerState();
     resetPickers();
-  } else if (screen === 'stopwatch') {
-    stopwatchState = {
-      status: 'idle',
-      startedAtMs: null,
-      accumulatedMs: 0,
-    };
-    saveStopwatchState();
-  } else if (screen === 'counter') {
+  } else if (screen === 'stopwatch-full') {
+    // Collapse back to inline stopwatch while preserving its running/paused state
+    stopwatchExpanded = false;
+  } else if (screen === 'counter-full') {
     counterState = { ...counterState, active: false };
     saveCounterState();
   }
 
-  stopTicking();
   syncFill();
   syncView();
   syncWakeLock();
+  refresh();
 }
 
-/** After a timer, the setup screen starts again from 00:00:00. */
 function resetPickers() {
   el.selectHours.value = '0';
   el.selectMinutes.value = '0';
@@ -470,10 +503,29 @@ function syncDigitSvgLayout(text, hasHours) {
   });
 }
 
+function renderInlineStopwatch(nowMs) {
+  const elapsedMs = getStopwatchElapsedMs(stopwatchState, nowMs);
+  const formatted = formatElapsed(elapsedMs);
+  el.stopwatchInlineDigits.textContent = formatted.text;
+  el.stopwatchInlineLabel.textContent =
+    stopwatchState.status === 'paused' ? 'Paused' : 'Stopwatch';
+
+  const isIdle = stopwatchState.status === 'idle';
+  el.stopwatchStartBtn.classList.toggle('hidden', !isIdle);
+  el.stopwatchActiveControls.classList.toggle('hidden', isIdle);
+
+  const isRunning = stopwatchState.status === 'running';
+  el.stopwatchPauseIcon.innerHTML = isRunning ? ICON_PAUSE : ICON_PLAY;
+  el.stopwatchPauseBtn.setAttribute(
+    'aria-label',
+    isRunning ? 'Pause stopwatch' : 'Resume stopwatch'
+  );
+}
+
 function renderCounter() {
   const text = String(counterState.count);
+  el.counterInlineValue.textContent = text;
   el.counterDigitsText.textContent = text;
-  el.counterSetupValue.textContent = text;
 
   const isLandscape = window.matchMedia('(orientation: landscape)').matches;
   const len = text.length;
@@ -549,14 +601,13 @@ function tick() {
     const remainingMs = getRemainingMs(timerState, now);
     const untilNextSecond = remainingMs % 1000 || 1000;
     tickTimeoutId = window.setTimeout(tick, untilNextSecond + 4);
-  } else if (screen === 'stopwatch' && stopwatchState.status === 'running') {
+  } else if (stopwatchState.status === 'running') {
     const elapsedMs = getStopwatchElapsedMs(stopwatchState, now);
     const untilNextSecond = 1000 - (elapsedMs % 1000) || 1000;
     tickTimeoutId = window.setTimeout(tick, untilNextSecond + 4);
   }
 }
 
-/** Bring everything on screen in line with the current state. */
 function refresh() {
   stopTicking();
   syncFill();
@@ -565,8 +616,11 @@ function refresh() {
 
 function render(nowMs) {
   const screen = getActiveScreen();
-  if (screen === 'setup') return;
-  if (screen === 'counter') {
+  if (screen === 'main') {
+    renderInlineStopwatch(nowMs);
+    return;
+  }
+  if (screen === 'counter-full') {
     renderCounter();
     return;
   }
@@ -607,6 +661,7 @@ function render(nowMs) {
     formatted = formatElapsed(elapsedMs);
     label = stopwatchState.status === 'paused' ? 'Paused' : 'Stopwatch';
     buttonMode = stopwatchState.status === 'running' ? 'pause' : 'play';
+    renderInlineStopwatch(nowMs);
   }
 
   syncDigitSvgLayout(formatted.text, formatted.hasHours);
@@ -648,6 +703,36 @@ function render(nowMs) {
   }
 
   el.standbyView.classList.toggle('is-finished', isFinished);
+}
+
+// =========================================================
+// MODE BAR & NATIVE SWIPE PAGER SYNC
+// =========================================================
+
+function updateModeBarUI(mode) {
+  el.modeButtons.forEach((btn) => {
+    const active = btn.dataset.mode === mode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+}
+
+function scrollPagerToMode(mode, smooth = true) {
+  const index = Math.max(0, MODES.indexOf(mode));
+  const targetLeft = index * el.modePager.clientWidth;
+  if (Math.abs(el.modePager.scrollLeft - targetLeft) < 2) return;
+  el.modePager.scrollTo({
+    left: targetLeft,
+    behavior: smooth && !reducedMotion.matches ? 'smooth' : 'auto',
+  });
+}
+
+function selectMode(mode, scroll = true) {
+  if (!MODES.includes(mode)) return;
+  prefs = { mode };
+  savePrefs();
+  updateModeBarUI(mode);
+  if (scroll) scrollPagerToMode(mode, true);
 }
 
 // =========================================================
@@ -708,42 +793,6 @@ function populateSelects() {
   fill(el.selectSeconds, 59, 0);
 }
 
-function applyPrefs() {
-  const root = document.documentElement;
-  LOOKS.forEach((look) => {
-    root.classList.toggle(`look-${look}`, prefs.look === look);
-  });
-  el.lookInputs.forEach((input) => {
-    input.checked = input.value === prefs.look;
-  });
-  const themeColor = getComputedStyle(root).getPropertyValue('--bg').trim();
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor || '#000000');
-
-  // Mode bar & setup panel
-  el.modeButtons.forEach((btn) => {
-    const active = btn.dataset.mode === prefs.mode;
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-selected', String(active));
-  });
-  el.timerSetupPanel.classList.toggle('hidden', prefs.mode !== 'timer');
-  el.stopwatchSetupPanel.classList.toggle('hidden', prefs.mode !== 'stopwatch');
-  el.counterSetupPanel.classList.toggle('hidden', prefs.mode !== 'counter');
-  el.startBtn.textContent = prefs.mode === 'counter' ? 'Open' : 'Start';
-}
-
-function changeLook(look) {
-  prefs = { ...prefs, look };
-  savePrefs();
-  applyPrefs();
-}
-
-function changeMode(mode) {
-  if (!MODES.includes(mode) || prefs.mode === mode) return;
-  prefs = { ...prefs, mode };
-  savePrefs();
-  applyPrefs();
-}
-
 function startBurnInShift() {
   const shifts = [
     [0, 0],
@@ -762,30 +811,82 @@ function startBurnInShift() {
 }
 
 function bindEvents() {
+  // Top icon bar clicks scroll the native pager
   el.modeButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
-      changeMode(btn.dataset.mode);
+      selectMode(btn.dataset.mode, true);
     });
   });
 
+  // Native swipe updates active icon and persisted mode
+  el.modePager.addEventListener(
+    'scroll',
+    () => {
+      if (scrollSyncRaf !== null) return;
+      scrollSyncRaf = window.requestAnimationFrame(() => {
+        scrollSyncRaf = null;
+        const w = el.modePager.clientWidth;
+        if (!w) return;
+        const idx = Math.max(0, Math.min(MODES.length - 1, Math.round(el.modePager.scrollLeft / w)));
+        const mode = MODES[idx];
+        if (mode !== prefs.mode) {
+          prefs = { mode };
+          savePrefs();
+          updateModeBarUI(mode);
+        }
+      });
+    },
+    { passive: true }
+  );
+
+  // Timer start
   el.startBtn.addEventListener('click', () => {
-    if (prefs.mode === 'timer') {
-      const h = Number(el.selectHours.value) || 0;
-      const m = Number(el.selectMinutes.value) || 0;
-      const s = Number(el.selectSeconds.value) || 0;
-      const totalMs = (h * 3600 + m * 60 + s) * 1000;
-      if (totalMs > 0) {
-        startTimer(totalMs);
-      } else {
-        nudgePickers();
-      }
-    } else if (prefs.mode === 'stopwatch') {
-      startStopwatch();
-    } else if (prefs.mode === 'counter') {
-      openCounter();
+    const h = Number(el.selectHours.value) || 0;
+    const m = Number(el.selectMinutes.value) || 0;
+    const s = Number(el.selectSeconds.value) || 0;
+    const totalMs = (h * 3600 + m * 60 + s) * 1000;
+    if (totalMs > 0) {
+      startTimer(totalMs);
+    } else {
+      nudgePickers();
     }
   });
 
+  // Inline Stopwatch controls + tap readout to expand full screen
+  el.stopwatchStartBtn.addEventListener('click', () => startStopwatchInline());
+  el.stopwatchPauseBtn.addEventListener('click', () => toggleStopwatchPause());
+  el.stopwatchResetBtn.addEventListener('click', () => resetStopwatch());
+  el.stopwatchReadoutBtn.addEventListener('click', () => expandStopwatch());
+
+  // Inline Counter controls + tap readout to expand full screen
+  const incCounter = () => {
+    counterState = { ...counterState, count: counterState.count + 1 };
+    saveCounterState();
+    renderCounter();
+  };
+  const decCounter = () => {
+    counterState = { ...counterState, count: Math.max(0, counterState.count - 1) };
+    saveCounterState();
+    renderCounter();
+  };
+  const resetCounter = () => {
+    counterState = { ...counterState, count: 0 };
+    saveCounterState();
+    renderCounter();
+  };
+
+  el.counterInlineInc.addEventListener('click', incCounter);
+  el.counterInlineDec.addEventListener('click', decCounter);
+  el.counterInlineReset.addEventListener('click', resetCounter);
+  el.counterReadoutBtn.addEventListener('click', () => expandCounter());
+
+  // Full-screen Counter controls
+  el.counterIncBtn.addEventListener('click', incCounter);
+  el.counterDecBtn.addEventListener('click', decCounter);
+  el.counterResetBtn.addEventListener('click', resetCounter);
+  el.counterExitBtn.addEventListener('click', () => cancelAndExit());
+
+  // Full-screen StandBy (Timer + Expanded Stopwatch) controls
   el.pauseBtn.addEventListener('click', () => {
     pulse(0);
     togglePauseOrReplay();
@@ -795,31 +896,7 @@ function bindEvents() {
     cancelAndExit();
   });
 
-  el.counterIncBtn.addEventListener('click', () => {
-    counterState = { ...counterState, count: counterState.count + 1 };
-    saveCounterState();
-    renderCounter();
-  });
-  el.counterDecBtn.addEventListener('click', () => {
-    counterState = { ...counterState, count: Math.max(0, counterState.count - 1) };
-    saveCounterState();
-    renderCounter();
-  });
-  el.counterResetBtn.addEventListener('click', () => {
-    counterState = { ...counterState, count: 0 };
-    saveCounterState();
-    renderCounter();
-  });
-  el.counterExitBtn.addEventListener('click', () => {
-    cancelAndExit();
-  });
-
-  el.lookInputs.forEach((input) => {
-    input.addEventListener('change', () => {
-      if (input.checked) changeLook(input.value);
-    });
-  });
-
+  // Daily cumulative summary
   el.dailySummary.addEventListener('click', () => {
     const totalMs = loadDailyTotalMs();
     if (totalMs > 0 && window.confirm('Reset today\'s cumulative time?')) {
@@ -836,9 +913,18 @@ function bindEvents() {
     }
   });
 
+  window.addEventListener('resize', () => {
+    if (getActiveScreen() === 'main') {
+      scrollPagerToMode(prefs.mode, false);
+    }
+  });
+
   window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
     lastLayoutKey = '';
     lastCounterLayoutKey = '';
+    if (getActiveScreen() === 'main') {
+      scrollPagerToMode(prefs.mode, false);
+    }
     refresh();
   });
 }
@@ -852,7 +938,7 @@ let swRegistration = null;
 let reloadPending = false;
 
 function reloadIfSafe() {
-  if (reloadPending && getActiveScreen() === 'setup') {
+  if (reloadPending && getActiveScreen() === 'main' && stopwatchState.status === 'idle') {
     window.location.reload();
   }
 }
@@ -885,14 +971,18 @@ function registerServiceWorker() {
     if (document.visibilityState === 'visible') checkForUpdate();
   });
   window.setInterval(() => {
-    if (document.visibilityState === 'visible' && getActiveScreen() === 'setup') {
+    if (
+      document.visibilityState === 'visible' &&
+      getActiveScreen() === 'main' &&
+      stopwatchState.status === 'idle'
+    ) {
       checkForUpdate();
     }
   }, UPDATE_CHECK_INTERVAL_MS);
 }
 
 populateSelects();
-applyPrefs();
+updateModeBarUI(prefs.mode);
 renderDailySummary();
 syncView();
 bindEvents();
