@@ -1,9 +1,13 @@
 import {
   STORAGE_KEY,
+  STOPWATCH_KEY,
+  COUNTER_KEY,
   PREFS_KEY,
   DAILY_KEY,
   formatRemaining,
+  formatElapsed,
   getRemainingMs,
+  getStopwatchElapsedMs,
   createRunningTimer,
   pauseTimerState,
   resumeTimerState,
@@ -15,13 +19,17 @@ import {
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
 
 const LOOKS = ['classic', 'night'];
+const MODES = ['timer', 'stopwatch', 'counter'];
 
 let timerState = loadTimerState();
+let stopwatchState = loadStopwatchState();
+let counterState = loadCounterState();
 let prefs = loadPrefs();
 let wakeLock = null;
 let tickTimeoutId = null;
 let fillAnimations = [];
 let lastLayoutKey = '';
+let lastCounterLayoutKey = '';
 let lastDigitsText = '';
 let lastLabelText = '';
 let lastButtonMode = '';
@@ -37,6 +45,11 @@ document
 
 const el = {
   setupView: document.getElementById('setup-view'),
+  modeButtons: Array.from(document.querySelectorAll('.mode-btn')),
+  timerSetupPanel: document.getElementById('timer-setup-panel'),
+  stopwatchSetupPanel: document.getElementById('stopwatch-setup-panel'),
+  counterSetupPanel: document.getElementById('counter-setup-panel'),
+  counterSetupValue: document.getElementById('counter-setup-value'),
   selectHours: document.getElementById('select-hours'),
   selectMinutes: document.getElementById('select-minutes'),
   selectSeconds: document.getElementById('select-seconds'),
@@ -55,6 +68,14 @@ const el = {
   timerLabels: Array.from(document.querySelectorAll('.js-timer-label')),
   digitsSvgs: Array.from(document.querySelectorAll('.js-digits-svg')),
   digitsTexts: Array.from(document.querySelectorAll('.js-timer-digits')),
+
+  counterView: document.getElementById('counter-view'),
+  counterDigitsSvg: document.getElementById('counter-digits-svg'),
+  counterDigitsText: document.getElementById('counter-digits-text'),
+  counterIncBtn: document.getElementById('counter-inc-btn'),
+  counterDecBtn: document.getElementById('counter-dec-btn'),
+  counterResetBtn: document.getElementById('counter-reset-btn'),
+  counterExitBtn: document.getElementById('counter-exit-btn'),
 };
 
 const ICON_PAUSE =
@@ -101,16 +122,72 @@ function saveTimerState() {
   }
 }
 
-function loadPrefs() {
+function loadStopwatchState() {
   try {
-    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
-    if (saved && LOOKS.includes(saved.look)) return { look: saved.look };
-    // Older versions stored two separate switches
-    if (saved && saved.nightMode) return { look: 'night' };
+    const raw = localStorage.getItem(STOPWATCH_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.status) {
+        return parsed;
+      }
+    }
   } catch {
     // Ignore storage errors
   }
-  return { look: 'classic' };
+  return {
+    status: 'idle',
+    startedAtMs: null,
+    accumulatedMs: 0,
+  };
+}
+
+function saveStopwatchState() {
+  try {
+    localStorage.setItem(STOPWATCH_KEY, JSON.stringify(stopwatchState));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadCounterState() {
+  try {
+    const raw = localStorage.getItem(COUNTER_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.count === 'number') {
+        return { active: Boolean(parsed.active), count: Math.max(0, Math.floor(parsed.count)) };
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return { active: false, count: 0 };
+}
+
+function saveCounterState() {
+  try {
+    localStorage.setItem(COUNTER_KEY, JSON.stringify(counterState));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadPrefs() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
+    if (saved) {
+      const look = LOOKS.includes(saved.look)
+        ? saved.look
+        : saved.nightMode
+          ? 'night'
+          : 'classic';
+      const mode = MODES.includes(saved.mode) ? saved.mode : 'timer';
+      return { look, mode };
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return { look: 'classic', mode: 'timer' };
 }
 
 function savePrefs() {
@@ -168,8 +245,15 @@ function renderDailySummary() {
 }
 
 // =========================================================
-// SCREEN WAKE LOCK
+// ACTIVE SCREEN RESOLUTION & WAKE LOCK
 // =========================================================
+
+function getActiveScreen() {
+  if (timerState.status !== 'idle') return 'timer';
+  if (stopwatchState.status !== 'idle') return 'stopwatch';
+  if (counterState.active) return 'counter';
+  return 'setup';
+}
 
 async function requestWakeLock() {
   if (!('wakeLock' in navigator)) return;
@@ -198,7 +282,12 @@ async function releaseWakeLock() {
 }
 
 function syncWakeLock() {
-  if (timerState.status === 'running' || timerState.status === 'finished') {
+  const screen = getActiveScreen();
+  const shouldKeepAwake =
+    (screen === 'timer' && (timerState.status === 'running' || timerState.status === 'finished')) ||
+    (screen === 'stopwatch' && stopwatchState.status === 'running') ||
+    screen === 'counter';
+  if (shouldKeepAwake) {
     requestWakeLock();
   } else {
     releaseWakeLock();
@@ -206,18 +295,8 @@ function syncWakeLock() {
 }
 
 // =========================================================
-// VIEW & TIMER ACTIONS
+// FULLSCREEN & VIEW SWITCHING
 // =========================================================
-
-function syncView() {
-  const isStandby = timerState.status !== 'idle';
-  el.setupView.classList.toggle('hidden', isStandby);
-  el.standbyView.classList.toggle('hidden', !isStandby);
-  if (!isStandby) {
-    renderDailySummary();
-    reloadIfSafe();
-  }
-}
 
 function enterFullscreen() {
   if (document.fullscreenElement) return;
@@ -234,6 +313,26 @@ function exitFullscreen() {
   }
 }
 
+function syncView() {
+  const screen = getActiveScreen();
+  el.setupView.classList.toggle('hidden', screen !== 'setup');
+  el.standbyView.classList.toggle('hidden', screen !== 'timer' && screen !== 'stopwatch');
+  el.counterView.classList.toggle('hidden', screen !== 'counter');
+  el.fillMask.classList.toggle('hidden', screen !== 'timer');
+
+  if (screen === 'setup') {
+    renderDailySummary();
+    el.counterSetupValue.textContent = String(counterState.count);
+    reloadIfSafe();
+  } else if (screen === 'counter') {
+    renderCounter();
+  }
+}
+
+// =========================================================
+// TIMER, STOPWATCH & COUNTER ACTIONS
+// =========================================================
+
 function startTimer(durationMs) {
   enterFullscreen();
   timerState = createRunningTimer(durationMs);
@@ -243,34 +342,89 @@ function startTimer(durationMs) {
   refresh();
 }
 
+function startStopwatch() {
+  enterFullscreen();
+  stopwatchState = {
+    status: 'running',
+    startedAtMs: Date.now(),
+    accumulatedMs: 0,
+  };
+  saveStopwatchState();
+  syncView();
+  syncWakeLock();
+  refresh();
+}
+
+function openCounter() {
+  enterFullscreen();
+  counterState = { ...counterState, active: true };
+  saveCounterState();
+  syncView();
+  syncWakeLock();
+}
+
 function togglePauseOrReplay() {
-  if (timerState.status === 'running') {
-    timerState = pauseTimerState(timerState);
-  } else if (timerState.status === 'paused') {
-    timerState = resumeTimerState(timerState);
-  } else if (timerState.status === 'finished') {
-    startTimer(timerState.durationMs || DEFAULT_DURATION_MS);
-    return;
+  const screen = getActiveScreen();
+  if (screen === 'timer') {
+    if (timerState.status === 'running') {
+      timerState = pauseTimerState(timerState);
+    } else if (timerState.status === 'paused') {
+      timerState = resumeTimerState(timerState);
+    } else if (timerState.status === 'finished') {
+      startTimer(timerState.durationMs || DEFAULT_DURATION_MS);
+      return;
+    }
+    saveTimerState();
+  } else if (screen === 'stopwatch') {
+    const now = Date.now();
+    if (stopwatchState.status === 'running') {
+      stopwatchState = {
+        status: 'paused',
+        startedAtMs: null,
+        accumulatedMs: getStopwatchElapsedMs(stopwatchState, now),
+      };
+    } else if (stopwatchState.status === 'paused') {
+      stopwatchState = {
+        status: 'running',
+        startedAtMs: now,
+        accumulatedMs: stopwatchState.accumulatedMs,
+      };
+    }
+    saveStopwatchState();
   }
-  saveTimerState();
   syncWakeLock();
   refresh();
 }
 
 function cancelAndExit() {
+  const screen = getActiveScreen();
   exitFullscreen();
-  recordElapsedToDaily(Date.now());
-  timerState = {
-    status: 'idle',
-    durationMs: timerState.durationMs || DEFAULT_DURATION_MS,
-    endTimeMs: null,
-    remainingMs: timerState.durationMs || DEFAULT_DURATION_MS,
-    loggedMs: 0,
-  };
-  saveTimerState();
+
+  if (screen === 'timer') {
+    recordElapsedToDaily(Date.now());
+    timerState = {
+      status: 'idle',
+      durationMs: timerState.durationMs || DEFAULT_DURATION_MS,
+      endTimeMs: null,
+      remainingMs: timerState.durationMs || DEFAULT_DURATION_MS,
+      loggedMs: 0,
+    };
+    saveTimerState();
+    resetPickers();
+  } else if (screen === 'stopwatch') {
+    stopwatchState = {
+      status: 'idle',
+      startedAtMs: null,
+      accumulatedMs: 0,
+    };
+    saveStopwatchState();
+  } else if (screen === 'counter') {
+    counterState = { ...counterState, active: false };
+    saveCounterState();
+  }
+
   stopTicking();
   syncFill();
-  resetPickers();
   syncView();
   syncWakeLock();
 }
@@ -283,7 +437,7 @@ function resetPickers() {
 }
 
 // =========================================================
-// SVG DIGIT VIEWBOX SYNC (Both layers stay 100% locked 1:1)
+// SVG DIGIT VIEWBOX SYNC
 // =========================================================
 
 function syncDigitSvgLayout(text, hasHours) {
@@ -316,18 +470,39 @@ function syncDigitSvgLayout(text, hasHours) {
   });
 }
 
+function renderCounter() {
+  const text = String(counterState.count);
+  el.counterDigitsText.textContent = text;
+  el.counterSetupValue.textContent = text;
+
+  const isLandscape = window.matchMedia('(orientation: landscape)').matches;
+  const len = text.length;
+  const key = `${len}-${isLandscape ? 'L' : 'P'}`;
+  if (key === lastCounterLayoutKey) return;
+  lastCounterLayoutKey = key;
+
+  let width = 376;
+  if (len >= 5) width = 580;
+  else if (len === 4) width = 470;
+
+  const preserve = isLandscape ? 'xMaxYMax meet' : 'xMidYMid meet';
+  const xPos = isLandscape ? String(width - 6) : String(width / 2);
+  const anchor = isLandscape ? 'end' : 'middle';
+
+  el.counterDigitsSvg.setAttribute('viewBox', `0 0 ${width} 164`);
+  el.counterDigitsSvg.setAttribute('preserveAspectRatio', preserve);
+  el.counterDigitsText.setAttribute('x', xPos);
+  el.counterDigitsText.setAttribute('text-anchor', anchor);
+}
+
 // =========================================================
-// FILL SWEEP
-// Two transform animations (mask in, content out) run on the GPU for the
-// whole duration, so nothing is repainted frame by frame. They are rebuilt
-// from the stored timestamps whenever the state, orientation or visibility
-// changes, so they can never drift from the clock.
+// FILL SWEEP (Timer only — GPU Web Animations on transform)
 // =========================================================
 
 function syncFill() {
   fillAnimations.forEach((animation) => animation.cancel());
   fillAnimations = [];
-  if (timerState.status === 'idle' || typeof el.fillMask.animate !== 'function') return;
+  if (getActiveScreen() !== 'timer' || typeof el.fillMask.animate !== 'function') return;
 
   const isLandscape = window.matchMedia('(orientation: landscape)').matches;
   const axis = isLandscape ? 'X' : 'Y';
@@ -366,11 +541,19 @@ function stopTicking() {
 
 function tick() {
   tickTimeoutId = null;
-  render(Date.now());
-  if (timerState.status !== 'running') return;
-  const remainingMs = getRemainingMs(timerState, Date.now());
-  const untilNextSecond = remainingMs % 1000 || 1000;
-  tickTimeoutId = window.setTimeout(tick, untilNextSecond + 4);
+  const screen = getActiveScreen();
+  const now = Date.now();
+  render(now);
+
+  if (screen === 'timer' && timerState.status === 'running') {
+    const remainingMs = getRemainingMs(timerState, now);
+    const untilNextSecond = remainingMs % 1000 || 1000;
+    tickTimeoutId = window.setTimeout(tick, untilNextSecond + 4);
+  } else if (screen === 'stopwatch' && stopwatchState.status === 'running') {
+    const elapsedMs = getStopwatchElapsedMs(stopwatchState, now);
+    const untilNextSecond = 1000 - (elapsedMs % 1000) || 1000;
+    tickTimeoutId = window.setTimeout(tick, untilNextSecond + 4);
+  }
 }
 
 /** Bring everything on screen in line with the current state. */
@@ -381,22 +564,50 @@ function refresh() {
 }
 
 function render(nowMs) {
-  if (timerState.status === 'idle') return;
-
-  const remainingMs = getRemainingMs(timerState, nowMs);
-
-  if (timerState.status === 'running' && remainingMs <= 0) {
-    timerState = {
-      ...timerState,
-      status: 'finished',
-      remainingMs: 0,
-    };
-    recordElapsedToDaily(nowMs);
-    saveTimerState();
-    syncFill();
+  const screen = getActiveScreen();
+  if (screen === 'setup') return;
+  if (screen === 'counter') {
+    renderCounter();
+    return;
   }
 
-  const formatted = formatRemaining(remainingMs);
+  let formatted;
+  let label;
+  let buttonMode;
+  let isFinished = false;
+
+  if (screen === 'timer') {
+    const remainingMs = getRemainingMs(timerState, nowMs);
+    if (timerState.status === 'running' && remainingMs <= 0) {
+      timerState = {
+        ...timerState,
+        status: 'finished',
+        remainingMs: 0,
+      };
+      recordElapsedToDaily(nowMs);
+      saveTimerState();
+      syncFill();
+    }
+    formatted = formatRemaining(remainingMs);
+    label =
+      timerState.status === 'finished'
+        ? 'Done'
+        : timerState.status === 'paused'
+          ? 'Paused'
+          : 'Timer';
+    buttonMode =
+      timerState.status === 'finished'
+        ? 'replay'
+        : timerState.status === 'running'
+          ? 'pause'
+          : 'play';
+    isFinished = timerState.status === 'finished';
+  } else {
+    const elapsedMs = getStopwatchElapsedMs(stopwatchState, nowMs);
+    formatted = formatElapsed(elapsedMs);
+    label = stopwatchState.status === 'paused' ? 'Paused' : 'Stopwatch';
+    buttonMode = stopwatchState.status === 'running' ? 'pause' : 'play';
+  }
 
   syncDigitSvgLayout(formatted.text, formatted.hasHours);
 
@@ -408,90 +619,70 @@ function render(nowMs) {
     el.srReadout.textContent = formatted.text;
   }
 
-  const isRunning = timerState.status === 'running';
-  const isPaused = timerState.status === 'paused';
-  const isFinished = timerState.status === 'finished';
-
-  el.standbyView.classList.toggle('is-finished', isFinished);
-
-  const label = isFinished ? 'Done' : isPaused ? 'Paused' : 'Timer';
   if (label !== lastLabelText) {
-    const isChange = lastLabelText !== '';
+    const shouldAnimate = Boolean(lastLabelText);
     lastLabelText = label;
     el.timerLabels.forEach((node) => {
       node.textContent = label;
-      if (isChange) swapIn(node, 'text');
+      if (shouldAnimate) morphIn(node);
     });
   }
 
-  const buttonMode = isRunning ? 'pause' : isFinished ? 'replay' : 'play';
   if (buttonMode !== lastButtonMode) {
-    const isChange = lastButtonMode !== '';
+    const shouldAnimate = Boolean(lastButtonMode);
     lastButtonMode = buttonMode;
-    const iconHtml =
-      buttonMode === 'pause'
-        ? ICON_PAUSE
-        : buttonMode === 'replay'
-        ? ICON_REPLAY
-        : ICON_PLAY;
+    const iconSvg =
+      buttonMode === 'replay' ? ICON_REPLAY : buttonMode === 'pause' ? ICON_PAUSE : ICON_PLAY;
     el.pauseIcons.forEach((svg) => {
-      svg.innerHTML = iconHtml;
-      if (isChange) swapIn(svg, 'icon');
+      svg.innerHTML = iconSvg;
+      if (shouldAnimate) morphIn(svg);
     });
     el.pauseBtn.setAttribute(
       'aria-label',
-      buttonMode === 'pause'
-        ? 'Pause timer'
-        : buttonMode === 'replay'
+      buttonMode === 'replay'
         ? 'Restart timer'
-        : 'Resume timer'
+        : buttonMode === 'pause'
+          ? 'Pause'
+          : 'Resume'
     );
   }
+
+  el.standbyView.classList.toggle('is-finished', isFinished);
 }
 
 // =========================================================
-// SMALL TRANSITIONS
-// Short, one-off animations on opacity, transform and a little blur, so
-// they stay on the GPU. All are skipped when Reduce Motion is on.
+// MICRO-INTERACTIONS
 // =========================================================
 
-function canAnimate(node) {
-  return !reducedMotion.matches && typeof node.animate === 'function';
+function morphIn(element) {
+  if (reducedMotion.matches || typeof element.animate !== 'function') return;
+  element.animate(
+    [
+      { opacity: 0, filter: 'blur(4px)', transform: 'scale(0.86)' },
+      { opacity: 1, filter: 'blur(0)', transform: 'scale(1)' },
+    ],
+    { duration: 240, easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)' }
+  );
 }
 
-/** Bring new content in softly: a crossfade with a brief blur. */
-function swapIn(node, kind) {
-  if (!canAnimate(node)) return;
-  const keyframes =
-    kind === 'icon'
-      ? [
-          { opacity: 0, transform: 'scale(0.6)', filter: 'blur(4px)' },
-          { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' },
-        ]
-      : [
-          { opacity: 0, transform: 'translateY(6px)', filter: 'blur(3px)' },
-          { opacity: 1, transform: 'translateY(0)', filter: 'blur(0)' },
-        ];
-  node.animate(keyframes, { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
-}
-
-/** A brief press on the drawn button behind a tap target. */
-function pulse(index) {
-  document.querySelectorAll('.timer-controls').forEach((controls) => {
-    const circle = controls.querySelectorAll('.circle-visual')[index];
-    if (!circle || !canAnimate(circle)) return;
-    circle.animate(
-      [{ transform: 'scale(1)' }, { transform: 'scale(0.92)' }, { transform: 'scale(1)' }],
-      { duration: 240, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)' }
-    );
+function pulse(buttonIndex) {
+  if (reducedMotion.matches) return;
+  el.standbyView.querySelectorAll('.timer-controls').forEach((controls) => {
+    const visual = controls.querySelectorAll('.circle-visual')[buttonIndex];
+    if (visual && typeof visual.animate === 'function') {
+      visual.animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(0.92)' }, { transform: 'scale(1)' }],
+        { duration: 220, easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)' }
+      );
+    }
   });
 }
 
-/** Shake the pickers when Start is pressed with nothing set. */
 function nudgePickers() {
-  const row = el.selectHours.closest('.picker-row');
+  if (reducedMotion.matches) return;
+  const row = el.timerSetupPanel;
   row.classList.remove('is-nudged');
-  void row.offsetWidth; // restart the animation
+  void row.offsetWidth;
   row.classList.add('is-nudged');
 }
 
@@ -517,8 +708,6 @@ function populateSelects() {
   fill(el.selectSeconds, 59, 0);
 }
 
-// The look class sits on <html>, so the page background, the strips
-// Safari draws above and below it, and the status bar all match.
 function applyPrefs() {
   const root = document.documentElement;
   LOOKS.forEach((look) => {
@@ -529,11 +718,28 @@ function applyPrefs() {
   });
   const themeColor = getComputedStyle(root).getPropertyValue('--bg').trim();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor || '#000000');
+
+  // Mode bar & setup panel
+  el.modeButtons.forEach((btn) => {
+    const active = btn.dataset.mode === prefs.mode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  el.timerSetupPanel.classList.toggle('hidden', prefs.mode !== 'timer');
+  el.stopwatchSetupPanel.classList.toggle('hidden', prefs.mode !== 'stopwatch');
+  el.counterSetupPanel.classList.toggle('hidden', prefs.mode !== 'counter');
+  el.startBtn.textContent = prefs.mode === 'counter' ? 'Open' : 'Start';
 }
 
-/** Apply the look directly so CSS transitions slide and morph in one continuous motion. */
 function changeLook(look) {
-  prefs = { look };
+  prefs = { ...prefs, look };
+  savePrefs();
+  applyPrefs();
+}
+
+function changeMode(mode) {
+  if (!MODES.includes(mode) || prefs.mode === mode) return;
+  prefs = { ...prefs, mode };
   savePrefs();
   applyPrefs();
 }
@@ -556,15 +762,27 @@ function startBurnInShift() {
 }
 
 function bindEvents() {
+  el.modeButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      changeMode(btn.dataset.mode);
+    });
+  });
+
   el.startBtn.addEventListener('click', () => {
-    const h = Number(el.selectHours.value) || 0;
-    const m = Number(el.selectMinutes.value) || 0;
-    const s = Number(el.selectSeconds.value) || 0;
-    const totalMs = (h * 3600 + m * 60 + s) * 1000;
-    if (totalMs > 0) {
-      startTimer(totalMs);
-    } else {
-      nudgePickers();
+    if (prefs.mode === 'timer') {
+      const h = Number(el.selectHours.value) || 0;
+      const m = Number(el.selectMinutes.value) || 0;
+      const s = Number(el.selectSeconds.value) || 0;
+      const totalMs = (h * 3600 + m * 60 + s) * 1000;
+      if (totalMs > 0) {
+        startTimer(totalMs);
+      } else {
+        nudgePickers();
+      }
+    } else if (prefs.mode === 'stopwatch') {
+      startStopwatch();
+    } else if (prefs.mode === 'counter') {
+      openCounter();
     }
   });
 
@@ -574,6 +792,25 @@ function bindEvents() {
   });
   el.cancelBtn.addEventListener('click', () => {
     pulse(1);
+    cancelAndExit();
+  });
+
+  el.counterIncBtn.addEventListener('click', () => {
+    counterState = { ...counterState, count: counterState.count + 1 };
+    saveCounterState();
+    renderCounter();
+  });
+  el.counterDecBtn.addEventListener('click', () => {
+    counterState = { ...counterState, count: Math.max(0, counterState.count - 1) };
+    saveCounterState();
+    renderCounter();
+  });
+  el.counterResetBtn.addEventListener('click', () => {
+    counterState = { ...counterState, count: 0 };
+    saveCounterState();
+    renderCounter();
+  });
+  el.counterExitBtn.addEventListener('click', () => {
     cancelAndExit();
   });
 
@@ -601,15 +838,13 @@ function bindEvents() {
 
   window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
     lastLayoutKey = '';
+    lastCounterLayoutKey = '';
     refresh();
   });
 }
 
 // =========================================================
 // AUTOMATIC UPDATES
-// Each deploy ships a changed sw.js. The browser installs it, it takes
-// control, and the page reloads into the new version. The reload waits
-// until no timer is on screen, so a running timer is never interrupted.
 // =========================================================
 
 const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
@@ -617,7 +852,7 @@ let swRegistration = null;
 let reloadPending = false;
 
 function reloadIfSafe() {
-  if (reloadPending && timerState.status === 'idle') {
+  if (reloadPending && getActiveScreen() === 'setup') {
     window.location.reload();
   }
 }
@@ -650,7 +885,7 @@ function registerServiceWorker() {
     if (document.visibilityState === 'visible') checkForUpdate();
   });
   window.setInterval(() => {
-    if (document.visibilityState === 'visible' && timerState.status === 'idle') {
+    if (document.visibilityState === 'visible' && getActiveScreen() === 'setup') {
       checkForUpdate();
     }
   }, UPDATE_CHECK_INTERVAL_MS);
