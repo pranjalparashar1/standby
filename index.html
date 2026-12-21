@@ -11,21 +11,6 @@
   <meta name="apple-mobile-web-app-title" content="StandBy" />
   <meta name="theme-color" content="#000000" />
   <meta name="color-scheme" content="dark" />
-  <script>
-    // Apply the saved look before the first paint, so the page (and the
-    // strips Safari draws around it) never flash in the wrong colours.
-    (function () {
-      var look = 'classic';
-      try {
-        var saved = JSON.parse(localStorage.getItem('standby_prefs_v2') || 'null') || {};
-        look = saved.look || (saved.nightMode ? 'night' : 'classic');
-      } catch (e) {}
-      var colours = { classic: '#000000', night: '#000000' };
-      if (!colours[look]) look = 'classic';
-      document.documentElement.className = 'look-' + look;
-      document.querySelector('meta[name="theme-color"]').setAttribute('content', colours[look]);
-    })();
-  </script>
   <title>StandBy</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
@@ -36,9 +21,10 @@
 </head>
 <body>
   <!-- =========================================================
-       SETUP VIEW: Top mode bar + minimal controls -> StandBy
+       MAIN VIEW: Top mode bar + native horizontal swipe pager
+       (Timer | Stopwatch | Counter) + subtle bottom daily total
        ========================================================= -->
-  <main id="setup-view" class="setup-view" aria-label="StandBy Setup">
+  <main id="setup-view" class="setup-view" aria-label="StandBy">
     <nav class="mode-bar" role="tablist" aria-label="Mode">
       <button
         type="button"
@@ -122,61 +108,107 @@
       </button>
     </nav>
 
-    <div class="setup-inner">
-      <div id="timer-setup-panel" class="picker-row" role="group" aria-label="Timer Duration">
-        <label class="picker-col">
-          <select id="select-hours" aria-label="Hours"></select>
-          <span class="picker-unit">hr</span>
-        </label>
-        <label class="picker-col">
-          <select id="select-minutes" aria-label="Minutes"></select>
-          <span class="picker-unit">min</span>
-        </label>
-        <label class="picker-col">
-          <select id="select-seconds" aria-label="Seconds"></select>
-          <span class="picker-unit">sec</span>
-        </label>
-      </div>
+    <div id="mode-pager" class="mode-pager" aria-label="Modes">
+      <!-- Slide 1: Timer -->
+      <section class="mode-slide" data-mode="timer" aria-label="Timer">
+        <div class="setup-inner">
+          <div id="timer-setup-panel" class="picker-row" role="group" aria-label="Timer Duration">
+            <label class="picker-col">
+              <select id="select-hours" aria-label="Hours"></select>
+              <span class="picker-unit">hr</span>
+            </label>
+            <label class="picker-col">
+              <select id="select-minutes" aria-label="Minutes"></select>
+              <span class="picker-unit">min</span>
+            </label>
+            <label class="picker-col">
+              <select id="select-seconds" aria-label="Seconds"></select>
+              <span class="picker-unit">sec</span>
+            </label>
+          </div>
 
-      <div id="stopwatch-setup-panel" class="mode-preview hidden" aria-label="Stopwatch Ready">
-        <span class="mode-preview-value">0:00</span>
-        <span class="mode-preview-label">Stopwatch</span>
-      </div>
+          <button id="start-btn" type="button" class="start-btn">Start</button>
+        </div>
+      </section>
 
-      <div id="counter-setup-panel" class="mode-preview hidden" aria-label="Counter Ready">
-        <span id="counter-setup-value" class="mode-preview-value">0</span>
-        <span class="mode-preview-label">Counter</span>
-      </div>
+      <!-- Slide 2: Inline Stopwatch (tap readout to expand full screen) -->
+      <section class="mode-slide" data-mode="stopwatch" aria-label="Stopwatch">
+        <div class="setup-inner">
+          <button
+            id="stopwatch-readout-btn"
+            type="button"
+            class="inline-readout-card"
+            aria-label="Stopwatch time, tap for full screen"
+          >
+            <span id="stopwatch-inline-digits" class="inline-readout-value">0:00</span>
+            <span id="stopwatch-inline-label" class="inline-readout-label">Stopwatch</span>
+          </button>
 
-      <button id="start-btn" type="button" class="start-btn">Start</button>
+          <button id="stopwatch-start-btn" type="button" class="start-btn">Start</button>
 
-      <div class="look-picker" role="radiogroup" aria-label="Look">
-        <span class="look-thumb" aria-hidden="true"></span>
-        <label class="look-option">
-          <input type="radio" name="look" value="classic" />
-          <span>Classic</span>
-        </label>
-        <label class="look-option">
-          <input type="radio" name="look" value="night" />
-          <span>Night</span>
-        </label>
-      </div>
+          <div id="stopwatch-active-controls" class="inline-action-row hidden">
+            <button id="stopwatch-pause-btn" type="button" class="inline-circle-btn inline-circle-accent" aria-label="Pause stopwatch">
+              <svg id="stopwatch-pause-icon" class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5.2" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" />
+                <rect x="13.8" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" />
+              </svg>
+            </button>
+            <button id="stopwatch-reset-btn" type="button" class="inline-circle-btn" aria-label="Reset stopwatch">
+              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
 
-      <button
-        id="daily-summary"
-        type="button"
-        class="daily-summary"
-        aria-label="Cumulative time spent today"
-      >
-        Today · 0m
-      </button>
+      <!-- Slide 3: Inline Counter (tap readout to expand full screen) -->
+      <section class="mode-slide" data-mode="counter" aria-label="Counter">
+        <div class="setup-inner">
+          <button
+            id="counter-readout-btn"
+            type="button"
+            class="inline-readout-card"
+            aria-label="Counter value, tap for full screen"
+          >
+            <span id="counter-inline-value" class="inline-readout-value">0</span>
+            <span class="inline-readout-label">Counter</span>
+          </button>
+
+          <div class="inline-action-row">
+            <button id="counter-inline-dec" type="button" class="inline-circle-btn" aria-label="Decrease count">
+              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5.5 12h13" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" />
+              </svg>
+            </button>
+            <button id="counter-inline-inc" type="button" class="inline-circle-btn inline-circle-accent" aria-label="Increase count">
+              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5.5v13M5.5 12h13" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" />
+              </svg>
+            </button>
+            <button id="counter-inline-reset" type="button" class="inline-circle-btn inline-circle-small" aria-label="Reset count">
+              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5a7 7 0 1 1-6.1 3.6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" />
+                <path d="M12 1.8v6.4l-4.8-3.2z" fill="currentColor" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
+
+    <button
+      id="daily-summary"
+      type="button"
+      class="daily-summary"
+      aria-label="Cumulative time spent today"
+    >
+      Today · 0m
+    </button>
   </main>
 
   <!-- =========================================================
-       STANDBY VIEW (Timer + Stopwatch)
-       For Timer: base layer + GPU-masked fill copy.
-       For Stopwatch: base layer only (no fill sweep).
+       FULL-SCREEN STANDBY VIEW (Timer + Expanded Stopwatch)
        ========================================================= -->
   <section id="standby-view" class="standby-view hidden" aria-label="StandBy Display">
     <div class="standby-layer layer-dark" aria-hidden="true">
@@ -226,7 +258,7 @@
   </section>
 
   <!-- =========================================================
-       COUNTER VIEW (Full-screen OLED Counter)
+       FULL-SCREEN COUNTER VIEW (Expanded OLED Counter)
        ========================================================= -->
   <section id="counter-view" class="standby-view counter-view hidden" aria-label="StandBy Counter">
     <div class="timer-stage counter-stage">
@@ -250,7 +282,7 @@
               <path d="M12 1.8v6.4l-4.8-3.2z" fill="currentColor" />
             </svg>
           </button>
-          <button id="counter-exit-btn" type="button" class="counter-btn counter-btn-secondary" aria-label="Exit counter">
+          <button id="counter-exit-btn" type="button" class="counter-btn counter-btn-secondary" aria-label="Collapse counter">
             <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
             </svg>

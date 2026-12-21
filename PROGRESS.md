@@ -3,7 +3,7 @@
 ## Current State
 - **Repo**: `https://github.com/pranjalparashar1/standby` (default branch: `main`)
 - **Live URL**: `https://pranjalparashar1.github.io/standby/`
-- **Latest Release**: Added top mode icon bar (**Timer**, **Stopwatch**, **Counter**) with barebones full-screen OLED Stopwatch (no fill) and Counter (`+`, `−`, Reset, `×`) following StandBy's Classic / Night design language.
+- **Latest Release**: Classic-only OLED design (Night mode archived at tag `v-classic-night`, Retro at `v-all-looks`), native iOS horizontal scroll-snap swipe pager across **Timer / Stopwatch / Counter**, direct inline manipulation for Stopwatch (tap readout to expand full screen) and Counter, and `Today · Xm` tucked cleanly near the bottom.
 
 ## Next Steps
 1. **[User]** Verify on iPhone: smooth Classic / Night / Retro toggle & button morph, symmetrical look-picker pill, borderless Retro buttons, and 10x flash staying on screen with Replay vs. `×`.
@@ -20,6 +20,7 @@
 - **Icon & Industrial Design Craft**: One bold shape in hand-written SVG (no text, gradients, sparkles, or 3D), full-bleed solid square background (no transparency), ~60% canvas centered by eye, two colors at most (app's own palette), export `180x180` (`apple-touch-icon`) plus `192x192` and `512x512` in manifest.
 
 ## Changelog
+- **2026-12-21** (`feat/swipe-inline-modes-classic-only`): Tagged `v-classic-night` and removed Night mode / theme picker (Classic OLED only); replaced mode switching with a native iOS horizontal CSS scroll-snap pager (`UIScrollView` swipe physics + top icon bar); moved Stopwatch and Counter directly inline on the main screen (tapping Start on Stopwatch ticks immediately in place; tapping either readout card expands to full screen); anchored `Today · Xm` cleanly near the bottom.
 - **2026-12-21** (`feat/stopwatch-and-counter`): Added top icon mode bar (**Timer**, **Stopwatch**, **Counter**) matching StandBy's design language; added barebones full-screen OLED Stopwatch (counts up cleanly without fill sweep, Pause/Resume + `×`, timestamp-persistent) and full-screen Counter (`+`, `−`, Reset, `×`, persisted count) with `formatElapsed` / `getStopwatchElapsedMs` unit tests.
 - **2026-12-20** (`chore/remove-retro-mode`): Tagged `v-all-looks` to preserve Retro mode in Git history, then removed Retro mode from `index.html`, `styles.css`, and `app.js` so the look picker is a clean 2-way Classic / Night switch.
 - **2026-12-20** (`feat/android-fullscreen`): Added `display_override: ["fullscreen", "standalone"]` to `manifest.webmanifest`, extended the full-bleed media query in `styles.css` to `(display-mode: fullscreen)`, and wired `requestFullscreen({ navigationUI: 'hide' })` on Start / `exitFullscreen()` on exit in `app.js` for immediate Android immersive fullscreen without affecting iOS.
