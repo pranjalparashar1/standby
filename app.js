@@ -996,6 +996,10 @@ function bindEvents() {
     }
     refresh();
   });
+
+  // Safari works out the sweep's distance once, from the size the screen has at that moment.
+  // While the phone turns, that can be a passing size, so start the sweep again at each new one.
+  if ('ResizeObserver' in window) new ResizeObserver(() => syncFill()).observe(el.fillMask);
 }
 
 // =========================================================
