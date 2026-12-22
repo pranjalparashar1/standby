@@ -1088,8 +1088,15 @@ function bindEvents() {
   document.querySelectorAll('.js-leave').forEach((button) => {
     button.addEventListener('click', () => {
       stepOut(true);
-      // As on the timer, the stopwatch's cross ends it: back to 0:00, in one tap
+      // As on the timer, a cross ends what it is on, in one tap: the stopwatch goes back to
+      // 0:00, and the counter to 0 with no goal
       if (button.closest('#stopwatch-stage')) resetStopwatch();
+      if (button.closest('#counter-stage')) {
+        setArmedReset(null);
+        counterState = { ...counterState, goal: 0 };
+        setCount(0);
+        setCounting(false);
+      }
     });
   });
 
