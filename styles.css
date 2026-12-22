@@ -641,26 +641,6 @@ body {
   stroke: var(--dark-digits);
 }
 
-/* The count takes all the room the buttons leave, up to the nearest edge */
-.counter-stage {
-  gap: 24px;
-}
-.counter-stage .timer-readout {
-  flex: 1 1 0;
-  min-height: 0;
-  margin: 0;
-  justify-content: center;
-}
-.counter-stage .timer-label {
-  margin-bottom: 14px;
-}
-.counter-stage .timer-digits-svg {
-  flex: 0 1 auto;
-  min-height: 0;
-  width: 100%;
-  max-height: none;
-}
-
 .counter-controls {
   display: flex;
   flex-direction: column;
@@ -709,14 +689,6 @@ body {
 }
 
 @media (orientation: landscape) {
-  .counter-stage .timer-readout {
-    align-self: stretch;
-    justify-content: flex-end;
-  }
-  .counter-stage .timer-label {
-    margin-bottom: 10px;
-  }
-
   .counter-controls {
     gap: clamp(12px, 3vh, 18px);
     padding-bottom: clamp(8px, 2.4vh, 18px);
