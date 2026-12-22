@@ -3,7 +3,7 @@
 This file is the shared memory for whoever works on StandBy, whichever assistant that is. Read it from top to bottom before changing anything. GitHub is the source of truth, so check this file against it.
 
 ## Current state
-- **Version**: `v1.0.1`
+- **Version**: `v1.0.2`
 - **Repo**: `https://github.com/pranjalparashar1/standby` (default branch: `main`)
 - **Live URL**: `https://pranjalparashar1.github.io/standby/`, deployed by `.github/workflows/pages.yml` on every push to `main`
 - **Main screen**: a swipe pager across Timer, Stopwatch and Counter with an icon bar on top and `Today · Xm` near the bottom. The stopwatch and counter work in place; tapping their readout opens them full screen.
@@ -29,6 +29,7 @@ This file is the shared memory for whoever works on StandBy, whichever assistant
 ## Changelog
 Newest first. Entries before `v1.0.1` had no version numbers; together they are `v1.0.0`.
 
+- **2026-12-22 (`v1.0.2`)**: **The daily total, the screen lock and saved timers can be trusted.** A timer that ended while the app was closed was added to the day it was next opened; it now counts for the day it ended, and one that crosses midnight adds only the part after midnight. Closing a timer straight after starting it could leave the screen held on for good; one loop now settles the wake lock. A finished timer keeps the screen on for ten minutes, then lets the phone sleep, where before it glowed until closed. Damaged saved state opens the main screen, where before the timer screen broke. Tests: 12.
 - **2026-12-22 (`v1.0.1`)**: **Updates leave Scale alone, and opening never waits for the network.** `sw.js` deleted every cache on the shared address, Scale's offline copy included; it now deletes only `standby-` caches. It answers from its cache first, where a weak signal used to hold the app on a blank screen, and installs a build completely or not at all. An update no longer reloads the page while a duration is being picked, and no longer waits for a paused stopwatch to be reset. Added `CLAUDE.md`, `AGENTS.md`, the version rule and `scripts/check-app.mjs`; dropped notes about looks that no longer exist. Tests: 9.
 - **2026-12-21** (`feat/swipe-inline-modes-classic-only`): Tagged `v-classic-night` and removed Night mode / theme picker (Classic OLED only); replaced mode switching with a native iOS horizontal CSS scroll-snap pager (`UIScrollView` swipe physics + top icon bar); moved Stopwatch and Counter directly inline on the main screen (tapping Start on Stopwatch ticks immediately in place; tapping either readout card expands to full screen); anchored `Today · Xm` cleanly near the bottom.
 - **2026-12-21** (`feat/stopwatch-and-counter`): Added top icon mode bar (**Timer**, **Stopwatch**, **Counter**) matching StandBy's design language; added barebones full-screen OLED Stopwatch (counts up cleanly without fill sweep, Pause/Resume + `×`, timestamp-persistent) and full-screen Counter (`+`, `−`, Reset, `×`, persisted count) with `formatElapsed` / `getStopwatchElapsedMs` unit tests.

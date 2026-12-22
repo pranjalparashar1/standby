@@ -11,12 +11,17 @@ import {
   createRunningTimer,
   pauseTimerState,
   resumeTimerState,
+  readTimerState,
+  readStopwatchState,
+  getLastActiveMs,
+  addToDailyTotal,
   computeUnloggedElapsedMs,
   getLocalDateKey,
   formatCumulative,
 } from './timer-core.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
+const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer keeps the screen on
 const MODES = ['timer', 'stopwatch', 'counter'];
 
 let timerState = loadTimerState();
@@ -25,6 +30,9 @@ let counterState = loadCounterState();
 let prefs = loadPrefs();
 let stopwatchExpanded = false;
 let wakeLock = null;
+let wakeLockWanted = false;
+let wakeLockBusy = false;
+let doneAwakeTimeoutId = null;
 let tickTimeoutId = null;
 let fillAnimations = [];
 let lastLayoutKey = '';
@@ -111,13 +119,8 @@ const ICON_REPLAY =
 
 function loadTimerState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed.durationMs === 'number' && parsed.status) {
-        return parsed;
-      }
-    }
+    const saved = readTimerState(JSON.parse(localStorage.getItem(STORAGE_KEY)));
+    if (saved) return saved;
   } catch {
     // Ignore storage errors
   }
@@ -140,13 +143,8 @@ function saveTimerState() {
 
 function loadStopwatchState() {
   try {
-    const raw = localStorage.getItem(STOPWATCH_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.status) {
-        return parsed;
-      }
-    }
+    const saved = readStopwatchState(JSON.parse(localStorage.getItem(STOPWATCH_KEY)));
+    if (saved) return saved;
   } catch {
     // Ignore storage errors
   }
@@ -170,7 +168,7 @@ function loadCounterState() {
     const raw = localStorage.getItem(COUNTER_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed.count === 'number') {
+      if (parsed && Number.isFinite(parsed.count)) {
         return { active: Boolean(parsed.active), count: Math.max(0, Math.floor(parsed.count)) };
       }
     }
@@ -208,39 +206,35 @@ function savePrefs() {
   }
 }
 
-function loadDailyTotalMs(nowDate = new Date()) {
-  const today = getLocalDateKey(nowDate);
+function loadDaily() {
   try {
-    const raw = localStorage.getItem(DAILY_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.date === today && typeof parsed.totalMs === 'number') {
-        return Math.max(0, parsed.totalMs);
-      }
+    const saved = JSON.parse(localStorage.getItem(DAILY_KEY));
+    if (saved && typeof saved.date === 'string' && Number.isFinite(saved.totalMs)) {
+      return { date: saved.date, totalMs: Math.max(0, saved.totalMs) };
     }
   } catch {
     // Ignore storage errors
   }
-  return 0;
+  return null;
 }
 
-function saveDailyTotalMs(totalMs, nowDate = new Date()) {
-  const today = getLocalDateKey(nowDate);
+function saveDaily(daily) {
   try {
-    localStorage.setItem(
-      DAILY_KEY,
-      JSON.stringify({ date: today, totalMs: Math.max(0, Math.round(totalMs)) })
-    );
+    localStorage.setItem(DAILY_KEY, JSON.stringify(daily));
   } catch {
     // Ignore storage errors
   }
+}
+
+function loadTodayTotalMs() {
+  const daily = loadDaily();
+  return daily?.date === getLocalDateKey() ? daily.totalMs : 0;
 }
 
 function recordElapsedToDaily(nowMs = Date.now()) {
   const deltaMs = computeUnloggedElapsedMs(timerState, nowMs);
   if (deltaMs > 0) {
-    const current = loadDailyTotalMs(new Date(nowMs));
-    saveDailyTotalMs(current + deltaMs, new Date(nowMs));
+    saveDaily(addToDailyTotal(loadDaily(), deltaMs, getLastActiveMs(timerState, nowMs)));
     timerState = {
       ...timerState,
       loggedMs: (timerState.loggedMs ?? 0) + deltaMs,
@@ -250,7 +244,7 @@ function recordElapsedToDaily(nowMs = Date.now()) {
 }
 
 function renderDailySummary() {
-  const totalMs = loadDailyTotalMs();
+  const totalMs = loadTodayTotalMs();
   el.dailySummary.textContent = `Today · ${formatCumulative(totalMs)}`;
 }
 
@@ -265,43 +259,45 @@ function getActiveScreen() {
   return 'main';
 }
 
-async function requestWakeLock() {
-  if (!('wakeLock' in navigator)) return;
-  if (document.visibilityState !== 'visible') return;
+function syncWakeLock() {
+  clearTimeout(doneAwakeTimeoutId);
+  const screen = getActiveScreen();
+  let timerNeedsScreen = screen === 'timer' && timerState.status === 'running';
+  if (screen === 'timer' && timerState.status === 'finished') {
+    const leftMs = (timerState.endTimeMs ?? 0) + DONE_AWAKE_MS - Date.now();
+    timerNeedsScreen = leftMs > 0;
+    if (timerNeedsScreen) doneAwakeTimeoutId = window.setTimeout(syncWakeLock, leftMs + 50);
+  }
+  wakeLockWanted =
+    document.visibilityState === 'visible' &&
+    (timerNeedsScreen || stopwatchState.status === 'running' || screen === 'counter-full');
+  settleWakeLock();
+}
+
+// Asking for the lock takes a moment, and the answer may change meanwhile. One loop at a time
+// works towards what is wanted now, so no lock is left behind keeping the screen on.
+async function settleWakeLock() {
+  if (wakeLockBusy || !('wakeLock' in navigator)) return;
+  wakeLockBusy = true;
   try {
-    if (!wakeLock) {
-      wakeLock = await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener('release', () => {
+    while (wakeLockWanted !== Boolean(wakeLock)) {
+      if (wakeLockWanted) {
+        const lock = await navigator.wakeLock.request('screen');
+        if (lock.released) break;
+        lock.addEventListener('release', () => {
+          if (wakeLock === lock) wakeLock = null;
+        });
+        wakeLock = lock;
+      } else {
+        const lock = wakeLock;
         wakeLock = null;
-      });
+        await lock.release();
+      }
     }
   } catch {
-    // Ignore Wake Lock failure
+    // Refused (low battery, or the app just went out of sight): the next sync asks again
   }
-}
-
-async function releaseWakeLock() {
-  if (wakeLock) {
-    try {
-      await wakeLock.release();
-    } catch {
-      // Ignore release error
-    }
-    wakeLock = null;
-  }
-}
-
-function syncWakeLock() {
-  const screen = getActiveScreen();
-  const shouldKeepAwake =
-    (screen === 'timer' && (timerState.status === 'running' || timerState.status === 'finished')) ||
-    stopwatchState.status === 'running' ||
-    screen === 'counter-full';
-  if (shouldKeepAwake) {
-    requestWakeLock();
-  } else {
-    releaseWakeLock();
-  }
+  wakeLockBusy = false;
 }
 
 // =========================================================
@@ -420,6 +416,10 @@ function togglePauseOrReplay() {
   const screen = getActiveScreen();
   if (screen === 'timer') {
     if (timerState.status === 'running') {
+      if (getRemainingMs(timerState) <= 0) {
+        refresh(); // it ended just as Pause was tapped
+        return;
+      }
       timerState = pauseTimerState(timerState);
     } else if (timerState.status === 'paused') {
       timerState = resumeTimerState(timerState);
@@ -643,6 +643,7 @@ function render(nowMs) {
       recordElapsedToDaily(nowMs);
       saveTimerState();
       syncFill();
+      syncWakeLock();
     }
     formatted = formatRemaining(remainingMs);
     label =
@@ -909,9 +910,9 @@ function bindEvents() {
 
   // Daily cumulative summary
   el.dailySummary.addEventListener('click', () => {
-    const totalMs = loadDailyTotalMs();
+    const totalMs = loadTodayTotalMs();
     if (totalMs > 0 && window.confirm('Reset today\'s cumulative time?')) {
-      saveDailyTotalMs(0);
+      saveDaily({ date: getLocalDateKey(), totalMs: 0 });
       renderDailySummary();
     }
   });

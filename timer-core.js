@@ -67,6 +67,27 @@ export function getRemainingMs(state, nowMs = Date.now()) {
   return 0;
 }
 
+const isAmount = (value) => Number.isFinite(value) && value >= 0;
+
+/**
+ * Check a saved timer before using it. Returns null when it can't be shown or resumed.
+ */
+export function readTimerState(saved) {
+  if (!saved || !Number.isFinite(saved.durationMs) || saved.durationMs <= 0) return null;
+  if (saved.status === 'running') return Number.isFinite(saved.endTimeMs) ? saved : null;
+  if (saved.status === 'paused') return isAmount(saved.remainingMs) ? saved : null;
+  return saved.status === 'finished' || saved.status === 'idle' ? saved : null;
+}
+
+/**
+ * Check a saved stopwatch before using it. Returns null when it can't be shown or resumed.
+ */
+export function readStopwatchState(saved) {
+  if (!saved || !isAmount(saved.accumulatedMs)) return null;
+  if (saved.status === 'running') return Number.isFinite(saved.startedAtMs) ? saved : null;
+  return saved.status === 'paused' || saved.status === 'idle' ? saved : null;
+}
+
 /**
  * Create a new running timer state with loggedMs=0 for accurate cumulative tracking.
  */
@@ -100,6 +121,7 @@ export function pauseTimerState(state, nowMs = Date.now()) {
     status: 'paused',
     remainingMs,
     endTimeMs: null,
+    pausedAtMs: nowMs,
   };
 }
 
@@ -145,6 +167,29 @@ export function getLocalDateKey(date = new Date()) {
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+/**
+ * The moment the timer last counted: now while it runs, when it ended once it is over,
+ * or when it was paused. The app may only see this hours later, when it is opened again.
+ */
+export function getLastActiveMs(state, nowMs = Date.now()) {
+  if (state?.status === 'paused') return Math.min(nowMs, state.pausedAtMs ?? nowMs);
+  return Math.min(nowMs, state?.endTimeMs ?? nowMs);
+}
+
+/**
+ * Add timed milliseconds that ended at `endedAtMs` to the saved day { date, totalMs }.
+ * Only the part after that day's midnight counts, and an earlier day never replaces a later one.
+ */
+export function addToDailyTotal(saved, elapsedMs, endedAtMs) {
+  const ended = new Date(endedAtMs);
+  const date = getLocalDateKey(ended);
+  if (saved && saved.date > date) return saved;
+  const midnightMs = new Date(ended.getFullYear(), ended.getMonth(), ended.getDate()).getTime();
+  const counted = Math.min(Math.max(0, elapsedMs), endedAtMs - midnightMs);
+  const before = saved?.date === date ? saved.totalMs : 0;
+  return { date, totalMs: Math.round(before + counted) };
 }
 
 /**
