@@ -33,6 +33,7 @@ let lastDigitsText = '';
 let lastLabelText = '';
 let lastButtonMode = '';
 let scrollSyncRaf = null;
+let pickersInUse = false;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -467,6 +468,7 @@ function resetPickers() {
   el.selectHours.value = '0';
   el.selectMinutes.value = '0';
   el.selectSeconds.value = '0';
+  pickersInUse = false;
 }
 
 // =========================================================
@@ -839,6 +841,15 @@ function bindEvents() {
     { passive: true }
   );
 
+  // A duration being chosen would be lost in an update reload, so note when one is
+  [el.selectHours, el.selectMinutes, el.selectSeconds].forEach((select) => {
+    ['focus', 'change'].forEach((type) => {
+      select.addEventListener(type, () => {
+        pickersInUse = true;
+      });
+    });
+  });
+
   // Timer start
   el.startBtn.addEventListener('click', () => {
     const h = Number(el.selectHours.value) || 0;
@@ -934,13 +945,18 @@ function bindEvents() {
 // =========================================================
 
 const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+const RESUME_CHECK_DELAY_MS = 4000; // an update check racing iOS's own resume can hang the app
 let swRegistration = null;
+let resumeCheckId = null;
 let reloadPending = false;
 
+// A paused stopwatch and the count are saved, so a reload brings them back as they were
+function isSafeToReload() {
+  return getActiveScreen() === 'main' && stopwatchState.status !== 'running' && !pickersInUse;
+}
+
 function reloadIfSafe() {
-  if (reloadPending && getActiveScreen() === 'main' && stopwatchState.status === 'idle') {
-    window.location.reload();
-  }
+  if (reloadPending && isSafeToReload()) window.location.reload();
 }
 
 function checkForUpdate() {
@@ -968,16 +984,14 @@ function registerServiceWorker() {
     .catch(() => {});
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') checkForUpdate();
+    clearTimeout(resumeCheckId);
+    if (document.visibilityState === 'visible') {
+      resumeCheckId = window.setTimeout(checkForUpdate, RESUME_CHECK_DELAY_MS);
+    }
+    reloadIfSafe();
   });
   window.setInterval(() => {
-    if (
-      document.visibilityState === 'visible' &&
-      getActiveScreen() === 'main' &&
-      stopwatchState.status === 'idle'
-    ) {
-      checkForUpdate();
-    }
+    if (document.visibilityState === 'visible' && isSafeToReload()) checkForUpdate();
   }, UPDATE_CHECK_INTERVAL_MS);
 }
 
