@@ -11,12 +11,18 @@ import {
   createRunningTimer,
   pauseTimerState,
   resumeTimerState,
+  readTimerState,
+  readStopwatchState,
+  getLastActiveMs,
+  addToDailyTotal,
   computeUnloggedElapsedMs,
   getLocalDateKey,
   formatCumulative,
 } from './timer-core.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
+const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer keeps the screen on
+const CONFIRM_MS = 4000; // how long a first tap on a reset waits for the second
 const MODES = ['timer', 'stopwatch', 'counter'];
 
 let timerState = loadTimerState();
@@ -25,6 +31,9 @@ let counterState = loadCounterState();
 let prefs = loadPrefs();
 let stopwatchExpanded = false;
 let wakeLock = null;
+let wakeLockWanted = false;
+let wakeLockBusy = false;
+let doneAwakeTimeoutId = null;
 let tickTimeoutId = null;
 let fillAnimations = [];
 let lastLayoutKey = '';
@@ -33,6 +42,10 @@ let lastDigitsText = '';
 let lastLabelText = '';
 let lastButtonMode = '';
 let scrollSyncRaf = null;
+let pagerTarget = null; // page the pager is moving to by itself
+let pickersInUse = false;
+let armedReset = null;
+let armedResetTimeoutId = null;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -67,6 +80,7 @@ const el = {
   // Inline Counter
   counterReadoutBtn: document.getElementById('counter-readout-btn'),
   counterInlineValue: document.getElementById('counter-inline-value'),
+  counterInlineLabel: document.getElementById('counter-inline-label'),
   counterInlineInc: document.getElementById('counter-inline-inc'),
   counterInlineDec: document.getElementById('counter-inline-dec'),
   counterInlineReset: document.getElementById('counter-inline-reset'),
@@ -85,6 +99,7 @@ const el = {
 
   // Full-screen Counter
   counterView: document.getElementById('counter-view'),
+  counterLabel: document.getElementById('counter-label'),
   counterDigitsSvg: document.getElementById('counter-digits-svg'),
   counterDigitsText: document.getElementById('counter-digits-text'),
   counterIncBtn: document.getElementById('counter-inc-btn'),
@@ -110,13 +125,8 @@ const ICON_REPLAY =
 
 function loadTimerState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed.durationMs === 'number' && parsed.status) {
-        return parsed;
-      }
-    }
+    const saved = readTimerState(JSON.parse(localStorage.getItem(STORAGE_KEY)));
+    if (saved) return saved;
   } catch {
     // Ignore storage errors
   }
@@ -139,13 +149,8 @@ function saveTimerState() {
 
 function loadStopwatchState() {
   try {
-    const raw = localStorage.getItem(STOPWATCH_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.status) {
-        return parsed;
-      }
-    }
+    const saved = readStopwatchState(JSON.parse(localStorage.getItem(STOPWATCH_KEY)));
+    if (saved) return saved;
   } catch {
     // Ignore storage errors
   }
@@ -169,7 +174,7 @@ function loadCounterState() {
     const raw = localStorage.getItem(COUNTER_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed.count === 'number') {
+      if (parsed && Number.isFinite(parsed.count)) {
         return { active: Boolean(parsed.active), count: Math.max(0, Math.floor(parsed.count)) };
       }
     }
@@ -207,39 +212,35 @@ function savePrefs() {
   }
 }
 
-function loadDailyTotalMs(nowDate = new Date()) {
-  const today = getLocalDateKey(nowDate);
+function loadDaily() {
   try {
-    const raw = localStorage.getItem(DAILY_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.date === today && typeof parsed.totalMs === 'number') {
-        return Math.max(0, parsed.totalMs);
-      }
+    const saved = JSON.parse(localStorage.getItem(DAILY_KEY));
+    if (saved && typeof saved.date === 'string' && Number.isFinite(saved.totalMs)) {
+      return { date: saved.date, totalMs: Math.max(0, saved.totalMs) };
     }
   } catch {
     // Ignore storage errors
   }
-  return 0;
+  return null;
 }
 
-function saveDailyTotalMs(totalMs, nowDate = new Date()) {
-  const today = getLocalDateKey(nowDate);
+function saveDaily(daily) {
   try {
-    localStorage.setItem(
-      DAILY_KEY,
-      JSON.stringify({ date: today, totalMs: Math.max(0, Math.round(totalMs)) })
-    );
+    localStorage.setItem(DAILY_KEY, JSON.stringify(daily));
   } catch {
     // Ignore storage errors
   }
+}
+
+function loadTodayTotalMs() {
+  const daily = loadDaily();
+  return daily?.date === getLocalDateKey() ? daily.totalMs : 0;
 }
 
 function recordElapsedToDaily(nowMs = Date.now()) {
   const deltaMs = computeUnloggedElapsedMs(timerState, nowMs);
   if (deltaMs > 0) {
-    const current = loadDailyTotalMs(new Date(nowMs));
-    saveDailyTotalMs(current + deltaMs, new Date(nowMs));
+    saveDaily(addToDailyTotal(loadDaily(), deltaMs, getLastActiveMs(timerState, nowMs)));
     timerState = {
       ...timerState,
       loggedMs: (timerState.loggedMs ?? 0) + deltaMs,
@@ -249,8 +250,9 @@ function recordElapsedToDaily(nowMs = Date.now()) {
 }
 
 function renderDailySummary() {
-  const totalMs = loadDailyTotalMs();
-  el.dailySummary.textContent = `Today · ${formatCumulative(totalMs)}`;
+  const totalMs = loadTodayTotalMs();
+  el.dailySummary.textContent =
+    armedReset === 'daily' ? 'Tap again to reset' : `Today · ${formatCumulative(totalMs)}`;
 }
 
 // =========================================================
@@ -264,43 +266,45 @@ function getActiveScreen() {
   return 'main';
 }
 
-async function requestWakeLock() {
-  if (!('wakeLock' in navigator)) return;
-  if (document.visibilityState !== 'visible') return;
+function syncWakeLock() {
+  clearTimeout(doneAwakeTimeoutId);
+  const screen = getActiveScreen();
+  let timerNeedsScreen = screen === 'timer' && timerState.status === 'running';
+  if (screen === 'timer' && timerState.status === 'finished') {
+    const leftMs = (timerState.endTimeMs ?? 0) + DONE_AWAKE_MS - Date.now();
+    timerNeedsScreen = leftMs > 0;
+    if (timerNeedsScreen) doneAwakeTimeoutId = window.setTimeout(syncWakeLock, leftMs + 50);
+  }
+  wakeLockWanted =
+    document.visibilityState === 'visible' &&
+    (timerNeedsScreen || stopwatchState.status === 'running' || screen === 'counter-full');
+  settleWakeLock();
+}
+
+// Asking for the lock takes a moment, and the answer may change meanwhile. One loop at a time
+// works towards what is wanted now, so no lock is left behind keeping the screen on.
+async function settleWakeLock() {
+  if (wakeLockBusy || !('wakeLock' in navigator)) return;
+  wakeLockBusy = true;
   try {
-    if (!wakeLock) {
-      wakeLock = await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener('release', () => {
+    while (wakeLockWanted !== Boolean(wakeLock)) {
+      if (wakeLockWanted) {
+        const lock = await navigator.wakeLock.request('screen');
+        if (lock.released) break;
+        lock.addEventListener('release', () => {
+          if (wakeLock === lock) wakeLock = null;
+        });
+        wakeLock = lock;
+      } else {
+        const lock = wakeLock;
         wakeLock = null;
-      });
+        await lock.release();
+      }
     }
   } catch {
-    // Ignore Wake Lock failure
+    // Refused (low battery, or the app just went out of sight): the next sync asks again
   }
-}
-
-async function releaseWakeLock() {
-  if (wakeLock) {
-    try {
-      await wakeLock.release();
-    } catch {
-      // Ignore release error
-    }
-    wakeLock = null;
-  }
-}
-
-function syncWakeLock() {
-  const screen = getActiveScreen();
-  const shouldKeepAwake =
-    (screen === 'timer' && (timerState.status === 'running' || timerState.status === 'finished')) ||
-    stopwatchState.status === 'running' ||
-    screen === 'counter-full';
-  if (shouldKeepAwake) {
-    requestWakeLock();
-  } else {
-    releaseWakeLock();
-  }
+  wakeLockBusy = false;
 }
 
 // =========================================================
@@ -419,6 +423,10 @@ function togglePauseOrReplay() {
   const screen = getActiveScreen();
   if (screen === 'timer') {
     if (timerState.status === 'running') {
+      if (getRemainingMs(timerState) <= 0) {
+        refresh(); // it ended just as Pause was tapped
+        return;
+      }
       timerState = pauseTimerState(timerState);
     } else if (timerState.status === 'paused') {
       timerState = resumeTimerState(timerState);
@@ -467,6 +475,7 @@ function resetPickers() {
   el.selectHours.value = '0';
   el.selectMinutes.value = '0';
   el.selectSeconds.value = '0';
+  pickersInUse = false;
 }
 
 // =========================================================
@@ -482,7 +491,7 @@ function syncDigitSvgLayout(text, hasHours) {
 
   let width = 470;
   if (hasHours) {
-    width = len >= 8 ? 780 : 680;
+    width = 680 + (len - 7) * 100;
   } else if (len <= 4) {
     width = 376;
   }
@@ -508,7 +517,11 @@ function renderInlineStopwatch(nowMs) {
   const formatted = formatElapsed(elapsedMs);
   el.stopwatchInlineDigits.textContent = formatted.text;
   el.stopwatchInlineLabel.textContent =
-    stopwatchState.status === 'paused' ? 'Paused' : 'Stopwatch';
+    armedReset === 'stopwatch'
+      ? 'Tap again to reset'
+      : stopwatchState.status === 'paused'
+        ? 'Paused'
+        : 'Stopwatch';
 
   const isIdle = stopwatchState.status === 'idle';
   el.stopwatchStartBtn.classList.toggle('hidden', !isIdle);
@@ -526,6 +539,8 @@ function renderCounter() {
   const text = String(counterState.count);
   el.counterInlineValue.textContent = text;
   el.counterDigitsText.textContent = text;
+  el.counterInlineLabel.textContent = armedReset === 'counter' ? 'Tap again to reset' : 'Counter';
+  el.counterLabel.textContent = armedReset === 'counter' ? 'Reset?' : 'Counter';
 
   const isLandscape = window.matchMedia('(orientation: landscape)').matches;
   const len = text.length;
@@ -534,7 +549,7 @@ function renderCounter() {
   lastCounterLayoutKey = key;
 
   let width = 376;
-  if (len >= 5) width = 580;
+  if (len >= 5) width = 60 + len * 104;
   else if (len === 4) width = 470;
 
   const preserve = isLandscape ? 'xMaxYMax meet' : 'xMidYMid meet';
@@ -641,6 +656,7 @@ function render(nowMs) {
       recordElapsedToDaily(nowMs);
       saveTimerState();
       syncFill();
+      syncWakeLock();
     }
     formatted = formatRemaining(remainingMs);
     label =
@@ -721,9 +737,10 @@ function scrollPagerToMode(mode, smooth = true) {
   const index = Math.max(0, MODES.indexOf(mode));
   const targetLeft = index * el.modePager.clientWidth;
   if (Math.abs(el.modePager.scrollLeft - targetLeft) < 2) return;
+  pagerTarget = index;
   el.modePager.scrollTo({
     left: targetLeft,
-    behavior: smooth && !reducedMotion.matches ? 'smooth' : 'auto',
+    behavior: smooth && !reducedMotion.matches ? 'smooth' : 'instant',
   });
 }
 
@@ -771,6 +788,27 @@ function nudgePickers() {
   row.classList.add('is-nudged');
 }
 
+// Resets take two taps: the first turns the label into the question, the second does it.
+// Anything else tapped, or four seconds, puts the label back.
+function setArmedReset(name) {
+  clearTimeout(armedResetTimeoutId);
+  if (armedReset === name) return;
+  armedReset = name;
+  if (name) armedResetTimeoutId = window.setTimeout(() => setArmedReset(null), CONFIRM_MS);
+  renderDailySummary();
+  renderInlineStopwatch(Date.now());
+  renderCounter();
+}
+
+function confirmReset(name, reset) {
+  if (armedReset !== name) {
+    setArmedReset(name);
+    return;
+  }
+  setArmedReset(null);
+  reset();
+}
+
 // =========================================================
 // SETUP & BOOT
 // =========================================================
@@ -811,11 +849,25 @@ function startBurnInShift() {
 }
 
 function bindEvents() {
+  document.addEventListener(
+    'click',
+    (event) => {
+      const button = event.target.closest?.('button');
+      if (armedReset && button?.dataset.reset !== armedReset) setArmedReset(null);
+    },
+    true
+  );
+
   // Top icon bar clicks scroll the native pager
   el.modeButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       selectMode(btn.dataset.mode, true);
     });
+  });
+
+  // A finger or wheel takes over from any move still under way
+  ['touchstart', 'pointerdown', 'wheel'].forEach((type) => {
+    el.modePager.addEventListener(type, () => (pagerTarget = null), { passive: true });
   });
 
   // Native swipe updates active icon and persisted mode
@@ -827,6 +879,11 @@ function bindEvents() {
         scrollSyncRaf = null;
         const w = el.modePager.clientWidth;
         if (!w) return;
+        if (pagerTarget !== null) {
+          // Pages passed on the way to a tapped icon don't light up
+          if (Math.abs(el.modePager.scrollLeft - pagerTarget * w) >= 2) return;
+          pagerTarget = null;
+        }
         const idx = Math.max(0, Math.min(MODES.length - 1, Math.round(el.modePager.scrollLeft / w)));
         const mode = MODES[idx];
         if (mode !== prefs.mode) {
@@ -838,6 +895,15 @@ function bindEvents() {
     },
     { passive: true }
   );
+
+  // A duration being chosen would be lost in an update reload, so note when one is
+  [el.selectHours, el.selectMinutes, el.selectSeconds].forEach((select) => {
+    ['focus', 'change'].forEach((type) => {
+      select.addEventListener(type, () => {
+        pickersInUse = true;
+      });
+    });
+  });
 
   // Timer start
   el.startBtn.addEventListener('click', () => {
@@ -855,7 +921,7 @@ function bindEvents() {
   // Inline Stopwatch controls + tap readout to expand full screen
   el.stopwatchStartBtn.addEventListener('click', () => startStopwatchInline());
   el.stopwatchPauseBtn.addEventListener('click', () => toggleStopwatchPause());
-  el.stopwatchResetBtn.addEventListener('click', () => resetStopwatch());
+  el.stopwatchResetBtn.addEventListener('click', () => confirmReset('stopwatch', resetStopwatch));
   el.stopwatchReadoutBtn.addEventListener('click', () => expandStopwatch());
 
   // Inline Counter controls + tap readout to expand full screen
@@ -870,9 +936,12 @@ function bindEvents() {
     renderCounter();
   };
   const resetCounter = () => {
-    counterState = { ...counterState, count: 0 };
-    saveCounterState();
-    renderCounter();
+    if (counterState.count === 0) return;
+    confirmReset('counter', () => {
+      counterState = { ...counterState, count: 0 };
+      saveCounterState();
+      renderCounter();
+    });
   };
 
   el.counterInlineInc.addEventListener('click', incCounter);
@@ -898,11 +967,11 @@ function bindEvents() {
 
   // Daily cumulative summary
   el.dailySummary.addEventListener('click', () => {
-    const totalMs = loadDailyTotalMs();
-    if (totalMs > 0 && window.confirm('Reset today\'s cumulative time?')) {
-      saveDailyTotalMs(0);
+    if (loadTodayTotalMs() === 0) return;
+    confirmReset('daily', () => {
+      saveDaily({ date: getLocalDateKey(), totalMs: 0 });
       renderDailySummary();
-    }
+    });
   });
 
   document.addEventListener('visibilitychange', () => {
@@ -934,13 +1003,18 @@ function bindEvents() {
 // =========================================================
 
 const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+const RESUME_CHECK_DELAY_MS = 4000; // an update check racing iOS's own resume can hang the app
 let swRegistration = null;
+let resumeCheckId = null;
 let reloadPending = false;
 
+// A paused stopwatch and the count are saved, so a reload brings them back as they were
+function isSafeToReload() {
+  return getActiveScreen() === 'main' && stopwatchState.status !== 'running' && !pickersInUse;
+}
+
 function reloadIfSafe() {
-  if (reloadPending && getActiveScreen() === 'main' && stopwatchState.status === 'idle') {
-    window.location.reload();
-  }
+  if (reloadPending && isSafeToReload()) window.location.reload();
 }
 
 function checkForUpdate() {
@@ -968,16 +1042,14 @@ function registerServiceWorker() {
     .catch(() => {});
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') checkForUpdate();
+    clearTimeout(resumeCheckId);
+    if (document.visibilityState === 'visible') {
+      resumeCheckId = window.setTimeout(checkForUpdate, RESUME_CHECK_DELAY_MS);
+    }
+    reloadIfSafe();
   });
   window.setInterval(() => {
-    if (
-      document.visibilityState === 'visible' &&
-      getActiveScreen() === 'main' &&
-      stopwatchState.status === 'idle'
-    ) {
-      checkForUpdate();
-    }
+    if (document.visibilityState === 'visible' && isSafeToReload()) checkForUpdate();
   }, UPDATE_CHECK_INTERVAL_MS);
 }
 

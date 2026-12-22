@@ -12,6 +12,10 @@ import {
   computeUnloggedElapsedMs,
   getLocalDateKey,
   formatCumulative,
+  readTimerState,
+  readStopwatchState,
+  getLastActiveMs,
+  addToDailyTotal,
 } from '../timer-core.js';
 
 test('formatRemaining formats MM:SS and H:MM:SS cleanly with ceiling semantics', () => {
@@ -96,4 +100,49 @@ test('formatElapsed and getStopwatchElapsedMs track stopwatch time cleanly', () 
     getStopwatchElapsedMs({ status: 'paused', startedAtMs: null, accumulatedMs: 5500 }, t0 + 99_000),
     5500
   );
+});
+
+test('1.0.2: a timer counts towards the day it ended, not the day the app is next opened', () => {
+  const min = 60_000;
+  const ended = new Date(2026, 11, 21, 23, 30).getTime();
+  const nextMorning = new Date(2026, 11, 22, 9, 0).getTime();
+  const running = createRunningTimer(50 * min, ended - 50 * min);
+  assert.equal(getLastActiveMs(running, nextMorning), ended);
+  assert.deepEqual(addToDailyTotal(null, 50 * min, ended), { date: '2026-12-21', totalMs: 50 * min });
+
+  const paused = pauseTimerState(running, ended - 10 * min);
+  assert.equal(getLastActiveMs(paused, nextMorning), ended - 10 * min);
+  assert.equal(getLastActiveMs(resumeTimerState(paused, nextMorning), nextMorning), nextMorning);
+
+  const today = { date: '2026-12-22', totalMs: 5 * min };
+  assert.equal(addToDailyTotal(today, 50 * min, ended), today);
+  assert.equal(addToDailyTotal(today, 20 * min, nextMorning).totalMs, 25 * min);
+});
+
+test('1.0.2: a timer that crosses midnight adds only the part after midnight to the new day', () => {
+  const ended = new Date(2026, 11, 22, 0, 20).getTime();
+  assert.deepEqual(addToDailyTotal({ date: '2026-12-21', totalMs: 9 }, 30 * 60_000, ended), {
+    date: '2026-12-22',
+    totalMs: 20 * 60_000,
+  });
+});
+
+test('1.0.2: saved timers and stopwatches that cannot be resumed are set aside', () => {
+  const good = createRunningTimer(60_000, 1000);
+  assert.equal(readTimerState(good), good);
+  const oldPaused = { status: 'paused', durationMs: 60_000, endTimeMs: null, remainingMs: 5000, loggedMs: 0 };
+  assert.equal(readTimerState(oldPaused), oldPaused);
+  for (const bad of [
+    null,
+    { ...good, endTimeMs: null },
+    { ...good, durationMs: -5 },
+    { ...good, status: 'zzz' },
+    { status: 'paused', durationMs: 60_000 },
+  ]) {
+    assert.equal(readTimerState(bad), null);
+  }
+  const stopwatch = { status: 'running', startedAtMs: 1000, accumulatedMs: 0 };
+  assert.equal(readStopwatchState(stopwatch), stopwatch);
+  assert.equal(readStopwatchState({ status: 'running', accumulatedMs: 0 }), null);
+  assert.equal(readStopwatchState({ status: 'zzz', accumulatedMs: 0 }), null);
 });

@@ -1,9 +1,9 @@
 {
   "name": "standby",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/timer.test.mjs"
+    "test": "node --test tests/*.test.mjs"
   }
 }

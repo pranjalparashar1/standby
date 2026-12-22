@@ -3,12 +3,12 @@
 A small, dependency-free web app (PWA) that copies the look of the iPhone StandBy timer, so you can use it without plugging your phone in.
 
 ## What it does
-- **Setup screen**: pick hours, minutes and seconds, then press Start. The pickers go back to 00:00:00 after each timer. Choose a look: Classic (Apple's amber), Night (red on black) or Retro (a dark Swiss print look). A quiet `Today · Xm` line shows the time you have timed today; tap it to reset.
-- **Timer screen**: large numerals with Pause and Cancel buttons. The screen fills with colour as time passes (from the left in landscape, from the bottom in portrait), and the digits switch colour where the fill passes over them.
-- **When it ends**: the readout flashes seven times and the app returns to the setup screen.
-- **Keeps running**: the timer is stored with an end timestamp in `localStorage`, so it survives reloads; Screen Wake Lock keeps the display on, and the layout shifts by a pixel or two each minute to limit OLED burn-in.
-- **Offline**: a network-first service worker caches the app so it still opens without a connection.
-- **Automatic updates**: after a new version is deployed, the installed app picks it up the next time you open it or switch back to it, and reloads into it once no timer is running. There is no need to remove it from the Home Screen and add it again.
+- **Main screen**: swipe or tap the icons to move between Timer, Stopwatch and Counter. A quiet `Today · Xm` line shows the time you have timed today; tap it twice to reset. Resetting the stopwatch or counter takes two taps as well.
+- **Timer**: pick hours, minutes and seconds, then press Start. The screen fills with colour as time passes (from the left in landscape, from the bottom in portrait), and the digits switch colour where the fill passes over them. At the end the readout flashes ten times and stays, with buttons to run it again or close.
+- **Stopwatch and Counter**: both work in place. Tap the readout to open it full screen.
+- **Keeps running**: everything is stored with timestamps in `localStorage`, so it survives closing the app. Screen Wake Lock keeps the display on, and the layout shifts by a pixel or two each minute to limit OLED burn-in.
+- **Offline**: the app opens from its own saved copy, with or without a connection.
+- **Automatic updates**: a new version is picked up the next time you open the app or switch back to it, and it reloads into it when nothing is running. There is no need to remove it from the Home Screen and add it again.
 
 ## Add to iPhone Home Screen
 1. Open `https://pranjalparashar1.github.io/standby/` in **Safari** on iPhone.
@@ -17,5 +17,6 @@ A small, dependency-free web app (PWA) that copies the look of the iPhone StandB
 
 ## Run Tests Locally
 ```bash
-node --test tests/timer.test.mjs
+node --test tests/*.test.mjs
+node scripts/check-app.mjs
 ```
