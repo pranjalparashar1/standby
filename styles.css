@@ -375,7 +375,8 @@ body {
 .page-start {
   width: min(80%, 300px);
 }
-.start-icon {
+/* Upright, Start is a word. .page-start keeps this ahead of .icon-svg, which comes later */
+.page-start .start-icon {
   display: none;
 }
 
