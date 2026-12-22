@@ -172,7 +172,6 @@ body {
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
-  scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
@@ -359,13 +358,38 @@ body {
   height: 54px;
 }
 
+/* Small phones on their side, and Safari's toolbar in landscape */
+@media (orientation: landscape) and (max-height: 350px) {
+  .setup-inner {
+    gap: 14px;
+  }
+  .inline-readout-card {
+    min-height: 88px;
+    padding: 10px 20px;
+  }
+  .inline-readout-value {
+    font-size: 44px;
+  }
+  .inline-circle-btn {
+    width: 60px;
+    height: 60px;
+  }
+  .inline-circle-small {
+    width: 48px;
+    height: 48px;
+  }
+}
+
 /* Quiet daily total tucked near the bottom of the screen */
 .daily-summary {
   appearance: none;
   -webkit-appearance: none;
   border: none;
   background: transparent;
-  padding: 6px 14px;
+  /* 44px to tap; the margin gives back what the text does not need */
+  min-height: 44px;
+  margin: -8px 0;
+  padding: 0 14px;
   flex-shrink: 0;
   font-family: var(--font-ui);
   font-size: 13px;
@@ -683,9 +707,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mode-pager {
-    scroll-behavior: auto;
-  }
   .mode-btn,
   .start-btn,
   .inline-readout-card,

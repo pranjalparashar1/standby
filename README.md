@@ -3,7 +3,7 @@
 A small, dependency-free web app (PWA) that copies the look of the iPhone StandBy timer, so you can use it without plugging your phone in.
 
 ## What it does
-- **Main screen**: swipe or tap the icons to move between Timer, Stopwatch and Counter. A quiet `Today · Xm` line shows the time you have timed today; tap it to reset.
+- **Main screen**: swipe or tap the icons to move between Timer, Stopwatch and Counter. A quiet `Today · Xm` line shows the time you have timed today; tap it twice to reset. Resetting the stopwatch or counter takes two taps as well.
 - **Timer**: pick hours, minutes and seconds, then press Start. The screen fills with colour as time passes (from the left in landscape, from the bottom in portrait), and the digits switch colour where the fill passes over them. At the end the readout flashes ten times and stays, with buttons to run it again or close.
 - **Stopwatch and Counter**: both work in place. Tap the readout to open it full screen.
 - **Keeps running**: everything is stored with timestamps in `localStorage`, so it survives closing the app. Screen Wake Lock keeps the display on, and the layout shifts by a pixel or two each minute to limit OLED burn-in.

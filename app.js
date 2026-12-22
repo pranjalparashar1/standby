@@ -22,6 +22,7 @@ import {
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
 const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer keeps the screen on
+const CONFIRM_MS = 4000; // how long a first tap on a reset waits for the second
 const MODES = ['timer', 'stopwatch', 'counter'];
 
 let timerState = loadTimerState();
@@ -41,7 +42,10 @@ let lastDigitsText = '';
 let lastLabelText = '';
 let lastButtonMode = '';
 let scrollSyncRaf = null;
+let pagerTarget = null; // page the pager is moving to by itself
 let pickersInUse = false;
+let armedReset = null;
+let armedResetTimeoutId = null;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -76,6 +80,7 @@ const el = {
   // Inline Counter
   counterReadoutBtn: document.getElementById('counter-readout-btn'),
   counterInlineValue: document.getElementById('counter-inline-value'),
+  counterInlineLabel: document.getElementById('counter-inline-label'),
   counterInlineInc: document.getElementById('counter-inline-inc'),
   counterInlineDec: document.getElementById('counter-inline-dec'),
   counterInlineReset: document.getElementById('counter-inline-reset'),
@@ -94,6 +99,7 @@ const el = {
 
   // Full-screen Counter
   counterView: document.getElementById('counter-view'),
+  counterLabel: document.getElementById('counter-label'),
   counterDigitsSvg: document.getElementById('counter-digits-svg'),
   counterDigitsText: document.getElementById('counter-digits-text'),
   counterIncBtn: document.getElementById('counter-inc-btn'),
@@ -245,7 +251,8 @@ function recordElapsedToDaily(nowMs = Date.now()) {
 
 function renderDailySummary() {
   const totalMs = loadTodayTotalMs();
-  el.dailySummary.textContent = `Today · ${formatCumulative(totalMs)}`;
+  el.dailySummary.textContent =
+    armedReset === 'daily' ? 'Tap again to reset' : `Today · ${formatCumulative(totalMs)}`;
 }
 
 // =========================================================
@@ -484,7 +491,7 @@ function syncDigitSvgLayout(text, hasHours) {
 
   let width = 470;
   if (hasHours) {
-    width = len >= 8 ? 780 : 680;
+    width = 680 + (len - 7) * 100;
   } else if (len <= 4) {
     width = 376;
   }
@@ -510,7 +517,11 @@ function renderInlineStopwatch(nowMs) {
   const formatted = formatElapsed(elapsedMs);
   el.stopwatchInlineDigits.textContent = formatted.text;
   el.stopwatchInlineLabel.textContent =
-    stopwatchState.status === 'paused' ? 'Paused' : 'Stopwatch';
+    armedReset === 'stopwatch'
+      ? 'Tap again to reset'
+      : stopwatchState.status === 'paused'
+        ? 'Paused'
+        : 'Stopwatch';
 
   const isIdle = stopwatchState.status === 'idle';
   el.stopwatchStartBtn.classList.toggle('hidden', !isIdle);
@@ -528,6 +539,8 @@ function renderCounter() {
   const text = String(counterState.count);
   el.counterInlineValue.textContent = text;
   el.counterDigitsText.textContent = text;
+  el.counterInlineLabel.textContent = armedReset === 'counter' ? 'Tap again to reset' : 'Counter';
+  el.counterLabel.textContent = armedReset === 'counter' ? 'Reset?' : 'Counter';
 
   const isLandscape = window.matchMedia('(orientation: landscape)').matches;
   const len = text.length;
@@ -536,7 +549,7 @@ function renderCounter() {
   lastCounterLayoutKey = key;
 
   let width = 376;
-  if (len >= 5) width = 580;
+  if (len >= 5) width = 60 + len * 104;
   else if (len === 4) width = 470;
 
   const preserve = isLandscape ? 'xMaxYMax meet' : 'xMidYMid meet';
@@ -724,9 +737,10 @@ function scrollPagerToMode(mode, smooth = true) {
   const index = Math.max(0, MODES.indexOf(mode));
   const targetLeft = index * el.modePager.clientWidth;
   if (Math.abs(el.modePager.scrollLeft - targetLeft) < 2) return;
+  pagerTarget = index;
   el.modePager.scrollTo({
     left: targetLeft,
-    behavior: smooth && !reducedMotion.matches ? 'smooth' : 'auto',
+    behavior: smooth && !reducedMotion.matches ? 'smooth' : 'instant',
   });
 }
 
@@ -774,6 +788,27 @@ function nudgePickers() {
   row.classList.add('is-nudged');
 }
 
+// Resets take two taps: the first turns the label into the question, the second does it.
+// Anything else tapped, or four seconds, puts the label back.
+function setArmedReset(name) {
+  clearTimeout(armedResetTimeoutId);
+  if (armedReset === name) return;
+  armedReset = name;
+  if (name) armedResetTimeoutId = window.setTimeout(() => setArmedReset(null), CONFIRM_MS);
+  renderDailySummary();
+  renderInlineStopwatch(Date.now());
+  renderCounter();
+}
+
+function confirmReset(name, reset) {
+  if (armedReset !== name) {
+    setArmedReset(name);
+    return;
+  }
+  setArmedReset(null);
+  reset();
+}
+
 // =========================================================
 // SETUP & BOOT
 // =========================================================
@@ -814,11 +849,25 @@ function startBurnInShift() {
 }
 
 function bindEvents() {
+  document.addEventListener(
+    'click',
+    (event) => {
+      const button = event.target.closest?.('button');
+      if (armedReset && button?.dataset.reset !== armedReset) setArmedReset(null);
+    },
+    true
+  );
+
   // Top icon bar clicks scroll the native pager
   el.modeButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       selectMode(btn.dataset.mode, true);
     });
+  });
+
+  // A finger or wheel takes over from any move still under way
+  ['touchstart', 'pointerdown', 'wheel'].forEach((type) => {
+    el.modePager.addEventListener(type, () => (pagerTarget = null), { passive: true });
   });
 
   // Native swipe updates active icon and persisted mode
@@ -830,6 +879,11 @@ function bindEvents() {
         scrollSyncRaf = null;
         const w = el.modePager.clientWidth;
         if (!w) return;
+        if (pagerTarget !== null) {
+          // Pages passed on the way to a tapped icon don't light up
+          if (Math.abs(el.modePager.scrollLeft - pagerTarget * w) >= 2) return;
+          pagerTarget = null;
+        }
         const idx = Math.max(0, Math.min(MODES.length - 1, Math.round(el.modePager.scrollLeft / w)));
         const mode = MODES[idx];
         if (mode !== prefs.mode) {
@@ -867,7 +921,7 @@ function bindEvents() {
   // Inline Stopwatch controls + tap readout to expand full screen
   el.stopwatchStartBtn.addEventListener('click', () => startStopwatchInline());
   el.stopwatchPauseBtn.addEventListener('click', () => toggleStopwatchPause());
-  el.stopwatchResetBtn.addEventListener('click', () => resetStopwatch());
+  el.stopwatchResetBtn.addEventListener('click', () => confirmReset('stopwatch', resetStopwatch));
   el.stopwatchReadoutBtn.addEventListener('click', () => expandStopwatch());
 
   // Inline Counter controls + tap readout to expand full screen
@@ -882,9 +936,12 @@ function bindEvents() {
     renderCounter();
   };
   const resetCounter = () => {
-    counterState = { ...counterState, count: 0 };
-    saveCounterState();
-    renderCounter();
+    if (counterState.count === 0) return;
+    confirmReset('counter', () => {
+      counterState = { ...counterState, count: 0 };
+      saveCounterState();
+      renderCounter();
+    });
   };
 
   el.counterInlineInc.addEventListener('click', incCounter);
@@ -910,11 +967,11 @@ function bindEvents() {
 
   // Daily cumulative summary
   el.dailySummary.addEventListener('click', () => {
-    const totalMs = loadTodayTotalMs();
-    if (totalMs > 0 && window.confirm('Reset today\'s cumulative time?')) {
+    if (loadTodayTotalMs() === 0) return;
+    confirmReset('daily', () => {
       saveDaily({ date: getLocalDateKey(), totalMs: 0 });
       renderDailySummary();
-    }
+    });
   });
 
   document.addEventListener('visibilitychange', () => {
