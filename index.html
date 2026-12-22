@@ -137,7 +137,12 @@
           <div id="stopwatch-label" class="page-label">Stopwatch</div>
           <div id="stopwatch-digits" class="page-digits">0:00</div>
           <div class="page-controls">
-            <button id="stopwatch-start-btn" type="button" class="start-btn page-start">Start</button>
+            <button id="stopwatch-start-btn" type="button" class="start-btn page-start" aria-label="Start stopwatch">
+              <span class="start-word">Start</span>
+              <svg class="icon-svg start-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7.5 4.8v14.4c0 1 1.1 1.6 1.9 1l11.2-7.2c.8-.5.8-1.5 0-2L9.4 3.8c-.8-.6-1.9 0-1.9 1z" fill="currentColor" />
+              </svg>
+            </button>
             <button id="stopwatch-pause-btn" type="button" class="page-btn hidden" aria-label="Pause stopwatch">
               <svg id="stopwatch-pause-icon" class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"></svg>
             </button>

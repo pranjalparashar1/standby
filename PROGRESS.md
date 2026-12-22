@@ -3,10 +3,10 @@
 This file is the shared memory for whoever works on StandBy, whichever assistant that is. Read it from top to bottom before changing anything. GitHub is the source of truth, so check this file against it.
 
 ## Current state
-- **Version**: `v1.6.0`
+- **Version**: `v1.7.0`
 - **Repo**: `https://github.com/pranjalparashar1/standby` (default branch: `main`)
 - **Live URL**: `https://pranjalparashar1.github.io/standby/`, deployed by `.github/workflows/pages.yml` on every push to `main`
-- **Main screen**: a swipe pager across Timer, Stopwatch and Counter with an icon bar on top and `Today · Xm` near the bottom. The stopwatch and counter pages are themselves the full screen: the icon bar and `Today` fade while they are in use. A tap anywhere on the counter counts. On its side the phone shows only the page in use, until Close.
+- **Main screen**: a swipe pager across Timer, Stopwatch and Counter with an icon bar on top and `Today · Xm` near the bottom. The stopwatch and counter pages are themselves the full screen: the icon bar and `Today` fade while they are in use. A tap anywhere on the counter counts. On its side the phone shows only the page in use, in the timer's layout, until the cross.
 - **Look**: Classic OLED only. Night is archived at tag `v-classic-night`, Retro at `v-all-looks`.
 
 ## Next steps
@@ -31,6 +31,7 @@ This file is the shared memory for whoever works on StandBy, whichever assistant
 ## Changelog
 Newest first. Entries before `v1.0.1` had no version numbers; together they are `v1.0.0`.
 
+- **2026-12-22 (`v1.7.0`)**: **On its side, the stopwatch and counter look like the timer.** The owner picked option A from mockups (https://claude.ai/artifact/1pUnLhFE9BGH95RPh9k4GA). The two round buttons are the timer's size and in its place, side by side at the bottom left: Start or Pause and the cross on the stopwatch (Start is an orange circle with a play sign), and minus and the cross on the counter. Reset is not shown while it is a display, because the cross resets. The label is the timer's size, and the number takes the width beside the buttons. The stopwatch keeps one size from 0:00 to 59:59, where before it shrank by about a fifth at 10:00. After the cross, the same layout stays, without the cross. Upright is unchanged. Looked at in Chromium at 852×393 and 568×320 and in WebKitGTK; the timer screen is pixel-identical to `v1.6.0`. Not checked on an iPhone.
 - **2026-12-22 (`v1.6.0`)**: **The counter has no goal.** The owner: "Remove the 'goal' functionality from counter, it isn't needed. Clean up the code for 'goal' as well". This undoes `v1.4.0`: the pull up, the goal wheel, the fill, Done and the reds past the goal are gone, with their code, styles and two tests. A count saved with a goal opens with the same count and no goal. Tapping anywhere still counts, with minus and reset upright and minus, reset and the cross on its side. Tests: 12.
 - **2026-12-22 (`v1.5.3`)**: **The counter's cross resets it.** The owner asked for the same as the stopwatch: "same for the counter". The cross, shown only with the phone on its side, now sets the count to 0, removes the goal and brings back the icon bar, in one tap. Tried in Chromium at 852×393 and 568×320; not checked on an iPhone.
 - **2026-12-22 (`v1.5.2`)**: **The stopwatch's cross resets it.** The owner: "pressing the x button on stopwatch should always set it to 0, that's what x does: reset everything. right now it's just another pause feature". The cross, shown only with the phone on its side, now stops the stopwatch, puts it back to 0:00 and brings back the icon bar, in one tap, as the timer's cross does. Tried in Chromium at 852×393 and 568×320; not checked on an iPhone.

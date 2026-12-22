@@ -375,6 +375,9 @@ body {
 .page-start {
   width: min(80%, 300px);
 }
+.start-icon {
+  display: none;
+}
 
 .page-btn {
   appearance: none;
@@ -409,50 +412,70 @@ body {
 }
 
 @media (orientation: landscape) {
+  /* On its side, the stopwatch and counter take the timer's layout: its two round buttons,
+     the same size and in the same place, and the label at its size. --avail is the width
+     left for the number beside the buttons. */
   .page-stage {
-    --size: min(calc(100vw / var(--n, 2)), 76vh);
+    --edge-x: max(24px, env(safe-area-inset-left, 24px));
+    --edge-low: max(30px, calc(env(safe-area-inset-bottom, 16px) + 14px));
+    --round: clamp(86px, 29vh, 118px);
+    --avail: calc(100vw - 2 * var(--edge-x) - 2 * var(--round) - 52px);
+    --size: min(calc(var(--avail) / var(--n, 2) * 1.6), 62vh);
   }
-  @supports (height: 1dvh) {
-    .page-stage {
-      --size: min(calc(100vw / var(--n, 2)), 76dvh);
-    }
+  /* The stopwatch keeps one size from 0:00 to 59:59, so it doesn't shrink at ten minutes */
+  #stopwatch-stage {
+    --size: min(calc(var(--avail) / max(4.5, var(--n, 2)) * 1.6), 62vh);
   }
   .page-digits,
   .page-label {
-    left: 27%;
-    right: max(24px, 7%, env(safe-area-inset-right, 0px));
+    left: auto;
+    right: calc(var(--edge-x) + 4px);
     text-align: right;
-  }
-  /* On its side the phone is a display: nothing to set up, only what the page is for.
-     A paused stopwatch keeps its reset, or it could never time the next thing. */
-  .setup-view.is-quiet .page-leave {
-    display: inline-flex;
-  }
-  .setup-view.is-quiet .mode-pager {
-    overflow-x: hidden;
   }
   .page-digits {
     top: auto;
-    bottom: 12%;
+    bottom: calc(var(--edge-low) + 4px);
   }
   .page-label {
     top: auto;
-    bottom: calc(12% + var(--size) * 0.76 + 6px);
+    bottom: calc(var(--edge-low) + var(--size) * 0.8 + 10px);
+    font-size: clamp(22px, 8.2vh, 40px);
+    line-height: 1.2;
   }
   .page-controls {
-    left: max(24px, 6%, env(safe-area-inset-left, 0px));
+    left: var(--edge-x);
     right: auto;
-    bottom: 12%;
-    flex-direction: column-reverse;
-    gap: 12px;
+    bottom: calc(var(--edge-low) + clamp(12px, 3.8vh, 22px));
+    gap: clamp(18px, 2.6vw, 24px);
+  }
+  .page-btn,
+  .page-start {
+    width: var(--round);
+    height: var(--round);
   }
   .page-start {
-    width: min(130px, 19vw);
-    padding: 16px 8px;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
-  .page-btn {
-    width: min(76px, 20vh);
-    height: min(76px, 20vh);
+  .page-start .start-word {
+    display: none;
+  }
+  .page-start .start-icon {
+    display: block;
+  }
+  /* A display has nothing to set up: the cross resets and leaves, so it takes reset's place */
+  .setup-view.is-quiet .page-leave {
+    display: inline-flex;
+  }
+  .setup-view.is-quiet #stopwatch-reset-btn,
+  .setup-view.is-quiet #counter-reset-btn {
+    display: none;
+  }
+  .setup-view.is-quiet .mode-pager {
+    overflow-x: hidden;
   }
   /* The number needs the middle of the screen here */
   .setup-view.on-full-page .daily-summary {
