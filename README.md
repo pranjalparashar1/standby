@@ -7,6 +7,7 @@ A small, dependency-free web app (PWA) that copies the look of the iPhone StandB
 - **Timer**: pick hours, minutes and seconds, then press Start. The screen fills with colour as time passes (from the left in landscape, from the bottom in portrait), and the digits switch colour where the fill passes over them. At the end the readout flashes ten times and stays, with buttons to run it again or close.
 - **Stopwatch**: the page is the full screen. Everything but the number and Pause fades while it runs; tap the page to bring it back for a moment.
 - **Counter**: the page is the full screen. Tap anywhere to count. Pull up to set a goal: each tap then fills more of the screen, and counting past the goal turns it red.
+- **On its side**: the stopwatch and counter show only the number and the buttons they need. Close brings the icons back.
 - **Keeps running**: everything is stored with timestamps in `localStorage`, so it survives closing the app. Screen Wake Lock keeps the display on, and the layout shifts by a pixel or two each minute to limit OLED burn-in.
 - **Offline**: the app opens from its own saved copy, with or without a connection.
 - **Automatic updates**: a new version is picked up the next time you open the app or switch back to it, and it reloads into it when nothing is running. There is no need to remove it from the Home Screen and add it again.
