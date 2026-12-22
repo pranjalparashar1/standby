@@ -21,9 +21,9 @@ import {
 } from './timer-core.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
-const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer keeps the screen on
+const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer or a count keeps the screen on
 const CONFIRM_MS = 4000; // how long a first tap on a reset waits for the second
-const CHROME_MS = 3000; // how long the icon bar stays after a tap brings it back
+const CHROME_MS = 3000; // how long the icon bar stays after a tap, or stays away after a count
 const MODES = ['timer', 'stopwatch', 'counter'];
 
 let timerState = loadTimerState();
@@ -32,6 +32,10 @@ let counterState = loadCounterState();
 let prefs = loadPrefs();
 let peeking = false; // a tap has brought the icon bar back over a running stopwatch
 let peekTimeoutId = null;
+let counting = false; // the count was tapped a moment ago
+let countingTimeoutId = null;
+let countAwakeUntilMs = 0;
+let countAwakeTimeoutId = null;
 let wakeLock = null;
 let wakeLockWanted = false;
 let wakeLockBusy = false;
@@ -39,7 +43,6 @@ let doneAwakeTimeoutId = null;
 let tickTimeoutId = null;
 let fillAnimations = [];
 let lastLayoutKey = '';
-let lastCounterLayoutKey = '';
 let lastDigitsText = '';
 let lastLabelText = '';
 let lastButtonMode = '';
@@ -78,13 +81,13 @@ const el = {
   stopwatchPauseIcon: document.getElementById('stopwatch-pause-icon'),
   stopwatchResetBtn: document.getElementById('stopwatch-reset-btn'),
 
-  // Inline Counter
-  counterReadoutBtn: document.getElementById('counter-readout-btn'),
-  counterInlineValue: document.getElementById('counter-inline-value'),
-  counterInlineLabel: document.getElementById('counter-inline-label'),
-  counterInlineInc: document.getElementById('counter-inline-inc'),
-  counterInlineDec: document.getElementById('counter-inline-dec'),
-  counterInlineReset: document.getElementById('counter-inline-reset'),
+  // Counter
+  counterStage: document.getElementById('counter-stage'),
+  counterDigits: document.getElementById('counter-digits'),
+  counterLabel: document.getElementById('counter-label'),
+  counterTap: document.getElementById('counter-tap'),
+  counterDecBtn: document.getElementById('counter-dec-btn'),
+  counterResetBtn: document.getElementById('counter-reset-btn'),
 
   // Full-screen StandBy (Timer)
   standbyView: document.getElementById('standby-view'),
@@ -97,16 +100,6 @@ const el = {
   timerLabels: Array.from(document.querySelectorAll('.js-timer-label')),
   digitsSvgs: Array.from(document.querySelectorAll('.js-digits-svg')),
   digitsTexts: Array.from(document.querySelectorAll('.js-timer-digits')),
-
-  // Full-screen Counter
-  counterView: document.getElementById('counter-view'),
-  counterLabel: document.getElementById('counter-label'),
-  counterDigitsSvg: document.getElementById('counter-digits-svg'),
-  counterDigitsText: document.getElementById('counter-digits-text'),
-  counterIncBtn: document.getElementById('counter-inc-btn'),
-  counterDecBtn: document.getElementById('counter-dec-btn'),
-  counterResetBtn: document.getElementById('counter-reset-btn'),
-  counterExitBtn: document.getElementById('counter-exit-btn'),
 };
 
 const ICON_PAUSE =
@@ -176,13 +169,13 @@ function loadCounterState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Number.isFinite(parsed.count)) {
-        return { active: Boolean(parsed.active), count: Math.max(0, Math.floor(parsed.count)) };
+        return { count: Math.max(0, Math.floor(parsed.count)) };
       }
     }
   } catch {
     // Ignore storage errors
   }
-  return { active: false, count: 0 };
+  return { count: 0 };
 }
 
 function saveCounterState() {
@@ -262,7 +255,6 @@ function renderDailySummary() {
 
 function getActiveScreen() {
   if (timerState.status !== 'idle') return 'timer';
-  if (counterState.active) return 'counter-full';
   return 'main';
 }
 
@@ -275,9 +267,12 @@ function syncWakeLock() {
     timerNeedsScreen = leftMs > 0;
     if (timerNeedsScreen) doneAwakeTimeoutId = window.setTimeout(syncWakeLock, leftMs + 50);
   }
+  const countAwakeMs = countAwakeUntilMs - Date.now();
+  clearTimeout(countAwakeTimeoutId);
+  if (countAwakeMs > 0) countAwakeTimeoutId = window.setTimeout(syncWakeLock, countAwakeMs + 50);
   wakeLockWanted =
     document.visibilityState === 'visible' &&
-    (timerNeedsScreen || stopwatchState.status === 'running' || screen === 'counter-full');
+    (timerNeedsScreen || stopwatchState.status === 'running' || countAwakeMs > 0);
   settleWakeLock();
 }
 
@@ -330,7 +325,6 @@ function syncView() {
   const screen = getActiveScreen();
   el.setupView.classList.toggle('hidden', screen !== 'main');
   el.standbyView.classList.toggle('hidden', screen !== 'timer');
-  el.counterView.classList.toggle('hidden', screen !== 'counter-full');
 
   if (screen === 'main') {
     renderDailySummary();
@@ -339,19 +333,28 @@ function syncView() {
     syncChrome();
     scrollPagerToMode(prefs.mode, false);
     reloadIfSafe();
-  } else if (screen === 'counter-full') {
-    renderCounter();
   }
 }
 
-// The icon bar and Today fade while the stopwatch runs, so the number is all there is.
-// A tap on the page brings them back for a moment; Pause brings them back for good.
+// The icon bar and Today fade while the stopwatch runs or the count is being tapped, so the
+// number is all there is. A running stopwatch brings them back for a moment on a tap and for
+// good on Pause; the counter brings them back when the tapping stops.
 function syncChrome() {
-  el.setupView.classList.toggle('on-full-page', prefs.mode === 'stopwatch');
-  el.setupView.classList.toggle(
-    'is-quiet',
-    prefs.mode === 'stopwatch' && stopwatchState.status === 'running' && !peeking
-  );
+  el.setupView.classList.toggle('on-full-page', prefs.mode !== 'timer');
+  el.setupView.classList.toggle('is-quiet', isQuiet());
+}
+
+function isQuiet() {
+  if (prefs.mode === 'stopwatch') return stopwatchState.status === 'running' && !peeking;
+  return prefs.mode === 'counter' && counting;
+}
+
+function setCounting(on) {
+  clearTimeout(countingTimeoutId);
+  counting = on;
+  if (on) countingTimeoutId = window.setTimeout(() => setCounting(false), CHROME_MS);
+  syncChrome();
+  reloadIfSafe();
 }
 
 function peek(on) {
@@ -420,12 +423,12 @@ function resetStopwatch() {
   refresh();
 }
 
-function expandCounter() {
-  enterFullscreen();
-  counterState = { ...counterState, active: true };
+function setCount(count) {
+  counterState = { ...counterState, count: Math.max(0, count) };
   saveCounterState();
-  syncView();
+  countAwakeUntilMs = Date.now() + DONE_AWAKE_MS;
   syncWakeLock();
+  renderCounter();
 }
 
 function togglePauseOrReplay() {
@@ -447,26 +450,17 @@ function togglePauseOrReplay() {
 }
 
 function cancelAndExit() {
-  const screen = getActiveScreen();
   exitFullscreen();
-
-  if (screen === 'timer') {
-    recordElapsedToDaily(Date.now());
-    timerState = {
-      status: 'idle',
-      durationMs: timerState.durationMs || DEFAULT_DURATION_MS,
-      endTimeMs: null,
-      remainingMs: timerState.durationMs || DEFAULT_DURATION_MS,
-      loggedMs: 0,
-    };
-    saveTimerState();
-    resetPickers();
-  } else if (screen === 'counter-full') {
-    counterState = { ...counterState, active: false };
-    saveCounterState();
-  }
-
-  syncFill();
+  recordElapsedToDaily(Date.now());
+  timerState = {
+    status: 'idle',
+    durationMs: timerState.durationMs || DEFAULT_DURATION_MS,
+    endTimeMs: null,
+    remainingMs: timerState.durationMs || DEFAULT_DURATION_MS,
+    loggedMs: 0,
+  };
+  saveTimerState();
+  resetPickers();
   syncView();
   syncWakeLock();
   refresh();
@@ -547,30 +541,12 @@ function renderStopwatch(nowMs) {
 }
 
 function renderCounter() {
-  const text = String(counterState.count);
-  el.counterInlineValue.textContent = text;
-  el.counterDigitsText.textContent = text;
-  el.counterInlineLabel.textContent = armedReset === 'counter' ? 'Tap again to reset' : 'Counter';
-  el.counterLabel.textContent = armedReset === 'counter' ? 'Reset?' : 'Counter';
-
-  const isLandscape = window.matchMedia('(orientation: landscape)').matches;
-  const len = text.length;
-  const key = `${len}-${isLandscape ? 'L' : 'P'}`;
-  if (key === lastCounterLayoutKey) return;
-  lastCounterLayoutKey = key;
-
-  let width = 376;
-  if (len >= 5) width = 60 + len * 104;
-  else if (len === 4) width = 470;
-
-  const preserve = isLandscape ? 'xMaxYMax meet' : 'xMidYMid meet';
-  const xPos = isLandscape ? String(width - 6) : String(width / 2);
-  const anchor = isLandscape ? 'end' : 'middle';
-
-  el.counterDigitsSvg.setAttribute('viewBox', `0 0 ${width} 164`);
-  el.counterDigitsSvg.setAttribute('preserveAspectRatio', preserve);
-  el.counterDigitsText.setAttribute('x', xPos);
-  el.counterDigitsText.setAttribute('text-anchor', anchor);
+  const { count } = counterState;
+  const text = String(count);
+  if (text !== el.counterDigits.textContent) el.counterDigits.textContent = text;
+  sizeDigits(el.counterStage, text);
+  el.counterLabel.textContent =
+    armedReset === 'counter' ? 'Tap again to reset' : count === 0 ? 'Tap to count' : 'Counter';
 }
 
 // =========================================================
@@ -644,10 +620,6 @@ function render(nowMs) {
   const screen = getActiveScreen();
   if (screen === 'main') {
     renderStopwatch(nowMs);
-    return;
-  }
-  if (screen === 'counter-full') {
-    renderCounter();
     return;
   }
 
@@ -917,36 +889,19 @@ function bindEvents() {
     else if (stopwatchState.status === 'running') peek(!peeking);
   });
 
-  // Inline Counter controls + tap readout to expand full screen
-  const incCounter = () => {
-    counterState = { ...counterState, count: counterState.count + 1 };
-    saveCounterState();
-    renderCounter();
-  };
-  const decCounter = () => {
-    counterState = { ...counterState, count: Math.max(0, counterState.count - 1) };
-    saveCounterState();
-    renderCounter();
-  };
-  const resetCounter = () => {
-    if (counterState.count === 0) return;
-    confirmReset('counter', () => {
-      counterState = { ...counterState, count: 0 };
-      saveCounterState();
-      renderCounter();
-    });
-  };
-
-  el.counterInlineInc.addEventListener('click', incCounter);
-  el.counterInlineDec.addEventListener('click', decCounter);
-  el.counterInlineReset.addEventListener('click', resetCounter);
-  el.counterReadoutBtn.addEventListener('click', () => expandCounter());
-
-  // Full-screen Counter controls
-  el.counterIncBtn.addEventListener('click', incCounter);
-  el.counterDecBtn.addEventListener('click', decCounter);
-  el.counterResetBtn.addEventListener('click', resetCounter);
-  el.counterExitBtn.addEventListener('click', () => cancelAndExit());
+  // Counter
+  el.counterTap.addEventListener('click', () => {
+    setCount(counterState.count + 1);
+    setCounting(true);
+  });
+  el.counterDecBtn.addEventListener('click', () => {
+    setCount(counterState.count - 1);
+    setCounting(true);
+  });
+  el.counterResetBtn.addEventListener('click', () => {
+    setCounting(false);
+    if (counterState.count > 0) confirmReset('counter', () => setCount(0));
+  });
 
   // Full-screen StandBy (Timer) controls
   el.pauseBtn.addEventListener('click', () => {
@@ -983,7 +938,6 @@ function bindEvents() {
 
   window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
     lastLayoutKey = '';
-    lastCounterLayoutKey = '';
     if (getActiveScreen() === 'main') {
       scrollPagerToMode(prefs.mode, false);
     }
@@ -1007,7 +961,7 @@ let reloadPending = false;
 
 // A paused stopwatch and the count are saved, so a reload brings them back as they were
 function isSafeToReload() {
-  return getActiveScreen() === 'main' && stopwatchState.status !== 'running' && !pickersInUse;
+  return getActiveScreen() === 'main' && stopwatchState.status !== 'running' && !counting && !pickersInUse;
 }
 
 function reloadIfSafe() {
