@@ -557,8 +557,9 @@ function renderCounter() {
   const text = String(count);
   if (text !== el.counterDigits.textContent) el.counterDigits.textContent = text;
   sizeDigits(el.counterStage, text);
+  // Once counting has begun the number speaks for itself; only the reset question is worded
   el.counterLabel.textContent =
-    armedReset === 'counter' ? 'Tap again to reset' : count === 0 ? 'Tap to count' : 'Counter';
+    armedReset === 'counter' ? 'Tap again to reset' : count === 0 ? 'Tap to count' : '';
 }
 
 // =========================================================
