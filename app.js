@@ -548,13 +548,15 @@ function renderCounter() {
   if (key === lastCounterLayoutKey) return;
   lastCounterLayoutKey = key;
 
-  // Cut close around the digits, so CSS can grow them until they meet an edge
-  const width = 8 + len * 106;
+  let width = 376;
+  if (len >= 5) width = 60 + len * 104;
+  else if (len === 4) width = 470;
+
   const preserve = isLandscape ? 'xMaxYMax meet' : 'xMidYMid meet';
-  const xPos = isLandscape ? String(width - 4) : String(width / 2);
+  const xPos = isLandscape ? String(width - 6) : String(width / 2);
   const anchor = isLandscape ? 'end' : 'middle';
 
-  el.counterDigitsSvg.setAttribute('viewBox', `0 0 ${width} 132`);
+  el.counterDigitsSvg.setAttribute('viewBox', `0 0 ${width} 164`);
   el.counterDigitsSvg.setAttribute('preserveAspectRatio', preserve);
   el.counterDigitsText.setAttribute('x', xPos);
   el.counterDigitsText.setAttribute('text-anchor', anchor);
