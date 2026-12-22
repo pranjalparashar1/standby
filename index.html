@@ -151,31 +151,19 @@
         </div>
       </section>
 
-      <!-- Slide 3: Inline Counter (tap readout to expand full screen) -->
-      <section class="mode-slide" data-mode="counter" aria-label="Counter">
-        <div class="setup-inner">
-          <button
-            id="counter-readout-btn"
-            type="button"
-            class="inline-readout-card"
-            aria-label="Counter value, tap for full screen"
-          >
-            <span id="counter-inline-value" class="inline-readout-value">0</span>
-            <span id="counter-inline-label" class="inline-readout-label">Counter</span>
-          </button>
-
-          <div class="inline-action-row">
-            <button id="counter-inline-dec" type="button" class="inline-circle-btn" aria-label="Decrease count">
+      <!-- Slide 3: Counter (the page is the full screen; a tap anywhere counts) -->
+      <section class="mode-slide mode-slide-full" data-mode="counter" aria-label="Counter">
+        <div id="counter-stage" class="page-stage">
+          <div id="counter-label" class="page-label">Tap to count</div>
+          <div id="counter-digits" class="page-digits" aria-live="polite">0</div>
+          <button id="counter-tap" type="button" class="page-tap" aria-label="Count one"></button>
+          <div class="page-controls">
+            <button id="counter-dec-btn" type="button" class="page-btn page-btn-small" aria-label="Take one back">
               <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5.5 12h13" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" />
               </svg>
             </button>
-            <button id="counter-inline-inc" type="button" class="inline-circle-btn inline-circle-accent" aria-label="Increase count">
-              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 5.5v13M5.5 12h13" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" />
-              </svg>
-            </button>
-            <button id="counter-inline-reset" type="button" data-reset="counter" class="inline-circle-btn inline-circle-small" aria-label="Reset count">
+            <button id="counter-reset-btn" type="button" data-reset="counter" class="page-btn page-btn-small" aria-label="Reset count">
               <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 5a7 7 0 1 1-6.1 3.6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" />
                 <path d="M12 1.8v6.4l-4.8-3.2z" fill="currentColor" />
@@ -242,53 +230,6 @@
         <div class="timer-readout">
           <span id="sr-readout" class="sr-only">25:00</span>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- =========================================================
-       FULL-SCREEN COUNTER VIEW (Expanded OLED Counter)
-       ========================================================= -->
-  <section id="counter-view" class="standby-view counter-view hidden" aria-label="StandBy Counter">
-    <div class="timer-stage counter-stage">
-      <div class="counter-controls">
-        <div class="counter-row-primary">
-          <button id="counter-dec-btn" type="button" class="counter-btn" aria-label="Decrease count">
-            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5.5 12h13" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" />
-            </svg>
-          </button>
-          <button id="counter-inc-btn" type="button" class="counter-btn counter-btn-accent" aria-label="Increase count">
-            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 5.5v13M5.5 12h13" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" />
-            </svg>
-          </button>
-        </div>
-        <div class="counter-row-secondary">
-          <button id="counter-reset-btn" type="button" data-reset="counter" class="counter-btn counter-btn-secondary" aria-label="Reset count">
-            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 5a7 7 0 1 1-6.1 3.6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" />
-              <path d="M12 1.8v6.4l-4.8-3.2z" fill="currentColor" />
-            </svg>
-          </button>
-          <button id="counter-exit-btn" type="button" class="counter-btn counter-btn-secondary" aria-label="Collapse counter">
-            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <div class="timer-readout">
-        <div id="counter-label" class="timer-label counter-label">Counter</div>
-        <svg
-          id="counter-digits-svg"
-          class="timer-digits-svg"
-          viewBox="0 0 376 164"
-          preserveAspectRatio="xMidYMid meet"
-        >
-          <text id="counter-digits-text" class="timer-digits-text counter-digits-text" x="188" y="142" text-anchor="middle">0</text>
-        </svg>
       </div>
     </div>
   </section>

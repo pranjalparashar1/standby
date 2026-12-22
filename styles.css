@@ -296,110 +296,6 @@ body {
   animation: nudge 360ms var(--ease-calm);
 }
 
-/* Inline Counter readout card (tap to expand full screen) */
-.inline-readout-card {
-  appearance: none;
-  -webkit-appearance: none;
-  border: none;
-  width: 100%;
-  min-height: 112px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: var(--surface);
-  border-radius: 18px;
-  padding: 18px 20px 16px;
-  color: var(--text);
-  cursor: pointer;
-  transition: transform 160ms var(--ease-calm), opacity 160ms var(--ease-calm);
-}
-.inline-readout-card:active {
-  transform: scale(0.98);
-  opacity: 0.88;
-}
-
-.inline-readout-value {
-  font-family: var(--font-ui);
-  font-size: 52px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
-  color: var(--text);
-}
-
-.inline-readout-label {
-  font-family: var(--font-label);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-/* Inline circular controls for the Counter */
-.inline-action-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-}
-
-.inline-circle-btn {
-  appearance: none;
-  -webkit-appearance: none;
-  border: none;
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: var(--btn-dark-bg);
-  color: var(--btn-icon);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  cursor: pointer;
-  transition: transform 140ms var(--ease-calm), opacity 140ms var(--ease-calm);
-}
-.inline-circle-btn:active {
-  transform: scale(0.93);
-  opacity: 0.85;
-}
-
-.inline-circle-accent {
-  background: var(--accent);
-  color: var(--accent-text);
-}
-
-.inline-circle-small {
-  width: 54px;
-  height: 54px;
-}
-
-/* Small phones on their side, and Safari's toolbar in landscape */
-@media (orientation: landscape) and (max-height: 350px) {
-  .setup-inner {
-    gap: 14px;
-  }
-  .inline-readout-card {
-    min-height: 88px;
-    padding: 10px 20px;
-  }
-  .inline-readout-value {
-    font-size: 44px;
-  }
-  .inline-circle-btn {
-    width: 60px;
-    height: 60px;
-  }
-  .inline-circle-small {
-    width: 48px;
-    height: 48px;
-  }
-}
-
 /* Pages that are the full screen: one big number, its label and its buttons.
    --n is the width of the number in digits, set by sizeDigits(). */
 .page-stage {
@@ -446,7 +342,26 @@ body {
   color: var(--dark-label);
 }
 
+/* The whole page is the button; the drawn ones lie over it */
+.page-tap {
+  appearance: none;
+  -webkit-appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: none;
+  padding: 0;
+  background: transparent;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.page-tap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -8px;
+}
+
 .page-controls {
+  pointer-events: none;
   position: absolute;
   left: 0;
   right: 0;
@@ -475,7 +390,15 @@ body {
   justify-content: center;
   padding: 0;
   cursor: pointer;
+  touch-action: manipulation;
   transition: transform 140ms var(--ease-calm), opacity 140ms var(--ease-calm);
+}
+.page-btn-small {
+  width: 60px;
+  height: 60px;
+}
+.page-controls > button {
+  pointer-events: auto;
 }
 .page-btn:active {
   transform: scale(0.93);
@@ -774,90 +697,9 @@ body {
   50% { opacity: 0.2; }
 }
 
-/* =========================================================
-   FULL-SCREEN COUNTER VIEW
-   ========================================================= */
-
-.counter-label {
-  color: var(--dark-label);
-}
-
-.counter-digits-text {
-  fill: var(--dark-digits);
-  stroke: var(--dark-digits);
-}
-
-.counter-controls {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  flex-shrink: 0;
-}
-
-.counter-row-primary,
-.counter-row-secondary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-}
-
-.counter-btn {
-  appearance: none;
-  -webkit-appearance: none;
-  border: none;
-  width: 86px;
-  height: 86px;
-  border-radius: var(--radius-control);
-  background: var(--btn-dark-bg);
-  color: var(--btn-icon);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  cursor: pointer;
-  transition: transform 140ms var(--ease-calm), opacity 140ms var(--ease-calm);
-}
-.counter-btn:active {
-  transform: scale(0.93);
-  opacity: 0.85;
-}
-
-.counter-btn-accent {
-  background: var(--accent);
-  color: var(--accent-text);
-}
-
-.counter-btn-secondary {
-  width: 58px;
-  height: 58px;
-}
-
-@media (orientation: landscape) {
-  .counter-controls {
-    gap: clamp(12px, 3vh, 18px);
-    padding-bottom: clamp(8px, 2.4vh, 18px);
-  }
-
-  .counter-row-primary,
-  .counter-row-secondary {
-    gap: clamp(14px, 2.2vw, 20px);
-  }
-
-  .counter-btn,
-  .counter-btn-secondary {
-    width: clamp(64px, 22vh, 84px);
-    height: clamp(64px, 22vh, 84px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .mode-btn,
   .start-btn,
-  .inline-readout-card,
-  .inline-circle-btn,
-  .counter-btn,
   .page-btn,
   .mode-bar,
   .daily-summary,
