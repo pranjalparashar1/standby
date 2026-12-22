@@ -32,7 +32,7 @@ let counterState = loadCounterState();
 let prefs = loadPrefs();
 let peeking = false; // a tap has brought the icon bar back over a running stopwatch
 let peekTimeoutId = null;
-let steppedOut = false; // Close was tapped with the phone on its side
+let steppedOut = false; // the icon bar was used with the phone on its side
 let counting = false; // the count was tapped a moment ago
 let countingTimeoutId = null;
 let countAwakeUntilMs = 0;
@@ -349,8 +349,13 @@ function syncChrome() {
 }
 
 function isQuiet() {
-  // On its side a page is always the full screen, until Close
-  if (isLandscape()) return prefs.mode !== 'timer' && !steppedOut;
+  // On its side a page is the full screen while it holds something: a stopwatch that has
+  // started, or a count above 0. Resetting it, or using the icon bar, brings the icons back.
+  if (isLandscape()) {
+    if (steppedOut) return false;
+    if (prefs.mode === 'stopwatch') return stopwatchState.status !== 'idle';
+    return prefs.mode === 'counter' && counterState.count > 0;
+  }
   if (prefs.mode === 'stopwatch') return stopwatchState.status === 'running' && !peeking;
   return prefs.mode === 'counter' && counting;
 }
@@ -539,7 +544,7 @@ function renderStopwatch(nowMs) {
 
   el.stopwatchStartBtn.classList.toggle('hidden', status !== 'idle');
   el.stopwatchPauseBtn.classList.toggle('hidden', status === 'idle');
-  el.stopwatchResetBtn.classList.toggle('hidden', status !== 'paused');
+  el.stopwatchResetBtn.classList.toggle('hidden', status === 'idle');
 
   if (status !== el.stopwatchPauseBtn.dataset.status) {
     el.stopwatchPauseBtn.dataset.status = status;
@@ -560,6 +565,7 @@ function renderCounter() {
   // Once counting has begun the number speaks for itself; only the reset question is worded
   el.counterLabel.textContent =
     armedReset === 'counter' ? 'Tap again to reset' : count === 0 ? 'Tap to count' : '';
+  syncChrome(); // on its side, a count back at 0 brings the icons back
 }
 
 // =========================================================
@@ -900,24 +906,9 @@ function bindEvents() {
   el.stopwatchPauseBtn.addEventListener('click', () => toggleStopwatchPause());
   el.stopwatchResetBtn.addEventListener('click', () => confirmReset('stopwatch', resetStopwatch));
   el.stopwatchStage.addEventListener('click', (event) => {
-    if (event.target.closest('.js-leave')) return;
     stepOut(false);
     if (event.target.closest('button')) peek(false);
     else if (stopwatchState.status === 'running') peek(!peeking);
-  });
-
-  document.querySelectorAll('.js-leave').forEach((button) => {
-    button.addEventListener('click', () => {
-      stepOut(true);
-      // As on the timer, a cross ends what it is on, in one tap: the stopwatch goes back to
-      // 0:00, and the counter to 0
-      if (button.closest('#stopwatch-stage')) resetStopwatch();
-      if (button.closest('#counter-stage')) {
-        setArmedReset(null);
-        setCount(0);
-        setCounting(false);
-      }
-    });
   });
 
   // Counter

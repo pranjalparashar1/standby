@@ -404,9 +404,6 @@ body {
 .page-controls > button {
   pointer-events: auto;
 }
-.page-leave {
-  display: none;
-}
 .page-btn:active {
   transform: scale(0.93);
   opacity: 0.85;
@@ -466,14 +463,6 @@ body {
   }
   .page-start .start-icon {
     display: block;
-  }
-  /* A display has nothing to set up: the cross resets and leaves, so it takes reset's place */
-  .setup-view.is-quiet .page-leave {
-    display: inline-flex;
-  }
-  .setup-view.is-quiet #stopwatch-reset-btn,
-  .setup-view.is-quiet #counter-reset-btn {
-    display: none;
   }
   .setup-view.is-quiet .mode-pager {
     overflow-x: hidden;
