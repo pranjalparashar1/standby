@@ -1086,7 +1086,11 @@ function bindEvents() {
   });
 
   document.querySelectorAll('.js-leave').forEach((button) => {
-    button.addEventListener('click', () => stepOut(true));
+    button.addEventListener('click', () => {
+      stepOut(true);
+      // As on the timer, the stopwatch's cross ends it: back to 0:00, in one tap
+      if (button.closest('#stopwatch-stage')) resetStopwatch();
+    });
   });
 
   // Counter
