@@ -575,9 +575,9 @@ body {
   .goal-fill-inner {
     transform: translateX(var(--rest, 100%));
   }
-  /* On its side the phone is a display: nothing to set up, only what the page is for */
-  .goal-hint,
-  #stopwatch-reset-btn {
+  /* On its side the phone is a display: nothing to set up, only what the page is for.
+     A paused stopwatch keeps its reset, or it could never time the next thing. */
+  .goal-hint {
     display: none;
   }
   .setup-view.is-quiet .page-leave {
