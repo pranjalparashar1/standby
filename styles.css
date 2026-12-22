@@ -106,6 +106,8 @@ body {
    ========================================================= */
 
 .setup-view {
+  --edge-top: max(20px, calc(env(safe-area-inset-top, 20px) + 12px));
+  --edge-bottom: max(18px, calc(env(safe-area-inset-bottom, 16px) + 8px));
   position: relative;
   width: 100%;
   height: 100dvh;
@@ -113,8 +115,21 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding-top: max(20px, calc(env(safe-area-inset-top, 20px) + 12px));
-  padding-bottom: max(18px, calc(env(safe-area-inset-bottom, 16px) + 8px));
+  padding-top: var(--edge-top);
+  padding-bottom: var(--edge-bottom);
+}
+
+/* The icon bar and Today lie over the pages, and step aside while a page is in use */
+.mode-bar,
+.daily-summary {
+  position: relative;
+  z-index: 1;
+  transition: opacity 500ms var(--ease-calm);
+}
+.setup-view.is-quiet .mode-bar,
+.setup-view.is-quiet .daily-summary {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Top mode bar: Timer, Stopwatch, Counter */
@@ -166,8 +181,8 @@ body {
 
 /* Native UIScrollView-backed horizontal swipe pager */
 .mode-pager {
-  flex: 1 1 0;
-  width: 100%;
+  position: absolute;
+  inset: 0;
   display: flex;
   overflow-x: auto;
   overflow-y: hidden;
@@ -181,6 +196,7 @@ body {
 }
 
 .mode-slide {
+  position: relative;
   flex: 0 0 100%;
   width: 100%;
   height: 100%;
@@ -189,8 +205,12 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 max(20px, env(safe-area-inset-right, 20px))
-    0 max(20px, env(safe-area-inset-left, 20px));
+  /* 48px and 28px are what the icon bar and Today take up */
+  padding: calc(var(--edge-top) + 48px) max(20px, env(safe-area-inset-right, 20px))
+    calc(var(--edge-bottom) + 28px) max(20px, env(safe-area-inset-left, 20px));
+}
+.mode-slide-full {
+  padding: 0;
 }
 
 .setup-inner {
@@ -276,7 +296,7 @@ body {
   animation: nudge 360ms var(--ease-calm);
 }
 
-/* Inline Stopwatch & Counter readout card (tap to expand full screen) */
+/* Inline Counter readout card (tap to expand full screen) */
 .inline-readout-card {
   appearance: none;
   -webkit-appearance: none;
@@ -319,7 +339,7 @@ body {
   color: var(--text-muted);
 }
 
-/* Inline circular controls for active Stopwatch & Counter */
+/* Inline circular controls for the Counter */
 .inline-action-row {
   display: flex;
   align-items: center;
@@ -380,6 +400,132 @@ body {
   }
 }
 
+/* Pages that are the full screen: one big number, its label and its buttons.
+   --n is the width of the number in digits, set by sizeDigits(). */
+.page-stage {
+  --size: min(calc(142vw / var(--n, 2)), 48vh);
+  position: absolute;
+  inset: 0;
+  touch-action: manipulation;
+}
+@supports (height: 1dvh) {
+  .page-stage {
+    --size: min(calc(142vw / var(--n, 2)), 48dvh);
+  }
+}
+
+.page-digits,
+.page-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  white-space: nowrap;
+  transform: translate3d(var(--shift-x), var(--shift-y), 0);
+}
+
+.page-digits {
+  top: calc(44% - var(--size) * 0.4);
+  font-family: var(--font-digits);
+  font-size: var(--size);
+  font-weight: var(--digits-weight);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--digits-tracking);
+  line-height: 0.8;
+  color: var(--dark-digits);
+}
+
+.page-label {
+  top: calc(44% - var(--size) * 0.38 - 40px);
+  font-family: var(--font-label);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: var(--label-tracking);
+  text-transform: var(--label-transform);
+  color: var(--dark-label);
+}
+
+.page-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(9%, calc(var(--edge-bottom) + 34px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+
+.page-start {
+  width: min(80%, 300px);
+}
+
+.page-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: var(--btn-dark-bg);
+  color: var(--btn-icon);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-calm), opacity 140ms var(--ease-calm);
+}
+.page-btn:active {
+  transform: scale(0.93);
+  opacity: 0.85;
+}
+
+@media (orientation: landscape) {
+  .page-stage {
+    --size: min(calc(100vw / var(--n, 2)), 76vh);
+  }
+  @supports (height: 1dvh) {
+    .page-stage {
+      --size: min(calc(100vw / var(--n, 2)), 76dvh);
+    }
+  }
+  .page-digits,
+  .page-label {
+    left: 27%;
+    right: max(24px, 7%, env(safe-area-inset-right, 0px));
+    text-align: right;
+  }
+  .page-digits {
+    top: auto;
+    bottom: 12%;
+  }
+  .page-label {
+    top: auto;
+    bottom: calc(12% + var(--size) * 0.76 + 6px);
+  }
+  .page-controls {
+    left: max(24px, 6%, env(safe-area-inset-left, 0px));
+    right: auto;
+    bottom: 12%;
+    flex-direction: column-reverse;
+    gap: 12px;
+  }
+  .page-start {
+    width: min(130px, 19vw);
+    padding: 16px 8px;
+  }
+  .page-btn {
+    width: min(76px, 20vh);
+    height: min(76px, 20vh);
+  }
+  /* The number needs the middle of the screen here */
+  .setup-view.on-full-page .daily-summary {
+    visibility: hidden;
+  }
+}
+
 /* Quiet daily total tucked near the bottom of the screen */
 .daily-summary {
   appearance: none;
@@ -403,7 +549,7 @@ body {
 }
 
 /* =========================================================
-   FULL-SCREEN STANDBY VIEW (Timer + Expanded Stopwatch)
+   FULL-SCREEN STANDBY VIEW (Timer)
    ========================================================= */
 
 .standby-view {
@@ -712,6 +858,9 @@ body {
   .inline-readout-card,
   .inline-circle-btn,
   .counter-btn,
+  .page-btn,
+  .mode-bar,
+  .daily-summary,
   .timer-stage {
     transition: none;
   }

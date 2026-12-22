@@ -131,31 +131,20 @@
         </div>
       </section>
 
-      <!-- Slide 2: Inline Stopwatch (tap readout to expand full screen) -->
-      <section class="mode-slide" data-mode="stopwatch" aria-label="Stopwatch">
-        <div class="setup-inner">
-          <button
-            id="stopwatch-readout-btn"
-            type="button"
-            class="inline-readout-card"
-            aria-label="Stopwatch time, tap for full screen"
-          >
-            <span id="stopwatch-inline-digits" class="inline-readout-value">0:00</span>
-            <span id="stopwatch-inline-label" class="inline-readout-label">Stopwatch</span>
-          </button>
-
-          <button id="stopwatch-start-btn" type="button" class="start-btn">Start</button>
-
-          <div id="stopwatch-active-controls" class="inline-action-row hidden">
-            <button id="stopwatch-pause-btn" type="button" class="inline-circle-btn inline-circle-accent" aria-label="Pause stopwatch">
-              <svg id="stopwatch-pause-icon" class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="5.2" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" />
-                <rect x="13.8" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" />
-              </svg>
+      <!-- Slide 2: Stopwatch (the page is the full screen; what surrounds it fades while it runs) -->
+      <section class="mode-slide mode-slide-full" data-mode="stopwatch" aria-label="Stopwatch">
+        <div id="stopwatch-stage" class="page-stage">
+          <div id="stopwatch-label" class="page-label">Stopwatch</div>
+          <div id="stopwatch-digits" class="page-digits">0:00</div>
+          <div class="page-controls">
+            <button id="stopwatch-start-btn" type="button" class="start-btn page-start">Start</button>
+            <button id="stopwatch-pause-btn" type="button" class="page-btn hidden" aria-label="Pause stopwatch">
+              <svg id="stopwatch-pause-icon" class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"></svg>
             </button>
-            <button id="stopwatch-reset-btn" type="button" data-reset="stopwatch" class="inline-circle-btn" aria-label="Reset stopwatch">
+            <button id="stopwatch-reset-btn" type="button" data-reset="stopwatch" class="page-btn hidden" aria-label="Reset stopwatch">
               <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
+                <path d="M12 5a7 7 0 1 1-6.1 3.6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" />
+                <path d="M12 1.8v6.4l-4.8-3.2z" fill="currentColor" />
               </svg>
             </button>
           </div>
@@ -208,7 +197,7 @@
   </main>
 
   <!-- =========================================================
-       FULL-SCREEN STANDBY VIEW (Timer + Expanded Stopwatch)
+       FULL-SCREEN STANDBY VIEW (Timer)
        ========================================================= -->
   <section id="standby-view" class="standby-view hidden" aria-label="StandBy Display">
     <div class="standby-layer layer-dark" aria-hidden="true">

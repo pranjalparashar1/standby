@@ -3,10 +3,10 @@
 This file is the shared memory for whoever works on StandBy, whichever assistant that is. Read it from top to bottom before changing anything. GitHub is the source of truth, so check this file against it.
 
 ## Current state
-- **Version**: `v1.1.3`
+- **Version**: `v1.2.0`
 - **Repo**: `https://github.com/pranjalparashar1/standby` (default branch: `main`)
 - **Live URL**: `https://pranjalparashar1.github.io/standby/`, deployed by `.github/workflows/pages.yml` on every push to `main`
-- **Main screen**: a swipe pager across Timer, Stopwatch and Counter with an icon bar on top and `Today · Xm` near the bottom. The stopwatch and counter work in place; tapping their readout opens them full screen.
+- **Main screen**: a swipe pager across Timer, Stopwatch and Counter with an icon bar on top and `Today · Xm` near the bottom. The stopwatch page is itself the full screen: the icon bar and `Today` fade while it runs. The counter works in place; tapping its readout opens it full screen.
 - **Look**: Classic OLED only. Night is archived at tag `v-classic-night`, Retro at `v-all-looks`.
 
 ## Next steps
@@ -31,6 +31,7 @@ This file is the shared memory for whoever works on StandBy, whichever assistant
 ## Changelog
 Newest first. Entries before `v1.0.1` had no version numbers; together they are `v1.0.0`.
 
+- **2026-12-22 (`v1.2.0`)**: **The stopwatch page is the full screen.** The owner chose this from four mockups. The number is as big as the screen allows and never moves. Start makes the icon bar and `Today` fade; Pause brings them back for good, and a tap on the page for three seconds. Swiping works throughout. The card, its second full screen view and its close button are gone, so the timer screen now only draws the timer. The pages lie behind the icon bar and `Today`, where before they sat between them. Android browsers no longer hide their own bars for the stopwatch; the timer still does. Looked at in Chromium at 320×568, 568×320, 393×852 and 852×393, and in WebKitGTK; not checked on an iPhone.
 - **2026-12-22 (`v1.1.3`)**: **The full screen count is back to its earlier size.** This undoes `v1.1.2`, which shipped before the owner had seen it: "don't make it bigger yet, give me samples of what it would look like first". The app is the same as `v1.1.1`. The bigger version is in #24 and one for the main screen in #25 (closed, not merged), to bring back if the owner chooses them.
 - **2026-12-22 (`v1.1.2`)**: **The full screen count is as big as the screen allows.** The owner found it too small. The digits now grow until they meet the buttons or a screen edge, in place of a fixed size. On a 393×852 screen a single digit went from 112px to 374px tall, and in landscape from 145px to 272px. Long counts gain little, because they were already limited by the width. Buttons, label and the timer screen are unchanged. Measured in Chromium at four sizes and looked at in WebKitGTK; not checked on an iPhone.
 - **2026-12-22**: Corrected the `v1.1.1` entry, which said the fault simply predated `v1.1.0`, and added the rule on facts and guesses. Docs only.
