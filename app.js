@@ -4,6 +4,7 @@ import {
   COUNTER_KEY,
   PREFS_KEY,
   DAILY_KEY,
+  MAX_GOAL,
   formatRemaining,
   formatElapsed,
   getRemainingMs,
@@ -13,6 +14,8 @@ import {
   resumeTimerState,
   readTimerState,
   readStopwatchState,
+  readCounterState,
+  getGoalProgress,
   getLastActiveMs,
   addToDailyTotal,
   computeUnloggedElapsedMs,
@@ -24,6 +27,7 @@ const DEFAULT_DURATION_MS = 25 * 60 * 1000;
 const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer or a count keeps the screen on
 const CONFIRM_MS = 4000; // how long a first tap on a reset waits for the second
 const CHROME_MS = 3000; // how long the icon bar stays after a tap, or stays away after a count
+const PULL_START_PX = 12; // how far a finger moves up the counter before it is a pull
 const MODES = ['timer', 'stopwatch', 'counter'];
 
 let timerState = loadTimerState();
@@ -34,6 +38,10 @@ let peeking = false; // a tap has brought the icon bar back over a running stopw
 let peekTimeoutId = null;
 let counting = false; // the count was tapped a moment ago
 let countingTimeoutId = null;
+let pickingGoal = false; // the goal wheel is open
+let pull = null; // the finger that is on the counter, and the wheel once it pulls
+let pullJustEnded = false;
+let glideRaf = null;
 let countAwakeUntilMs = 0;
 let countAwakeTimeoutId = null;
 let wakeLock = null;
@@ -61,6 +69,12 @@ document
   .appendChild(document.getElementById('base-stage').cloneNode(true))
   .removeAttribute('id');
 
+// The counter's fill holds a copy of its number and label for the same reason
+document
+  .getElementById('goal-fill-inner')
+  .appendChild(document.getElementById('counter-face').cloneNode(true))
+  .removeAttribute('id');
+
 const el = {
   setupView: document.getElementById('setup-view'),
   modeButtons: Array.from(document.querySelectorAll('.mode-btn')),
@@ -83,11 +97,16 @@ const el = {
 
   // Counter
   counterStage: document.getElementById('counter-stage'),
-  counterDigits: document.getElementById('counter-digits'),
-  counterLabel: document.getElementById('counter-label'),
+  counterDigits: Array.from(document.querySelectorAll('.js-counter-digits')),
+  counterLabels: Array.from(document.querySelectorAll('.js-counter-label')),
   counterTap: document.getElementById('counter-tap'),
   counterDecBtn: document.getElementById('counter-dec-btn'),
   counterResetBtn: document.getElementById('counter-reset-btn'),
+  goalHint: document.getElementById('goal-hint'),
+  goalPicker: document.getElementById('goal-picker'),
+  goalWheel: document.getElementById('goal-wheel'),
+  goalStartBtn: document.getElementById('goal-start-btn'),
+  goalCloseBtn: document.getElementById('goal-close-btn'),
 
   // Full-screen StandBy (Timer)
   standbyView: document.getElementById('standby-view'),
@@ -165,17 +184,12 @@ function saveStopwatchState() {
 
 function loadCounterState() {
   try {
-    const raw = localStorage.getItem(COUNTER_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Number.isFinite(parsed.count)) {
-        return { count: Math.max(0, Math.floor(parsed.count)) };
-      }
-    }
+    const saved = readCounterState(JSON.parse(localStorage.getItem(COUNTER_KEY)));
+    if (saved) return saved;
   } catch {
     // Ignore storage errors
   }
-  return { count: 0 };
+  return { count: 0, goal: 0 };
 }
 
 function saveCounterState() {
@@ -302,6 +316,8 @@ async function settleWakeLock() {
   wakeLockBusy = false;
 }
 
+const isLandscape = () => window.matchMedia('(orientation: landscape)').matches;
+
 // =========================================================
 // FULLSCREEN & VIEW SWITCHING
 // =========================================================
@@ -340,13 +356,19 @@ function syncView() {
 // number is all there is. A running stopwatch brings them back for a moment on a tap and for
 // good on Pause; the counter brings them back when the tapping stops.
 function syncChrome() {
+  if (pickingGoal && prefs.mode !== 'counter') closeGoalWheel();
   el.setupView.classList.toggle('on-full-page', prefs.mode !== 'timer');
   el.setupView.classList.toggle('is-quiet', isQuiet());
+  // The fill reaches behind the icon bar and Today when the goal is met
+  const { share, over } = getGoalProgress(counterState);
+  const filled = prefs.mode === 'counter' && !pickingGoal && share === 1;
+  el.setupView.classList.toggle('is-flooded', filled);
+  el.setupView.classList.toggle('is-over', filled && over > 0);
 }
 
 function isQuiet() {
   if (prefs.mode === 'stopwatch') return stopwatchState.status === 'running' && !peeking;
-  return prefs.mode === 'counter' && counting;
+  return prefs.mode === 'counter' && (counting || pickingGoal);
 }
 
 function setCounting(on) {
@@ -424,6 +446,7 @@ function resetStopwatch() {
 }
 
 function setCount(count) {
+  el.counterStage.classList.add('is-moving');
   counterState = { ...counterState, count: Math.max(0, count) };
   saveCounterState();
   countAwakeUntilMs = Date.now() + DONE_AWAKE_MS;
@@ -541,12 +564,171 @@ function renderStopwatch(nowMs) {
 }
 
 function renderCounter() {
-  const { count } = counterState;
+  const { count, goal } = counterState;
+  const { share, met, over } = getGoalProgress(counterState);
   const text = String(count);
-  if (text !== el.counterDigits.textContent) el.counterDigits.textContent = text;
+  el.counterDigits.forEach((node) => {
+    if (text !== node.textContent) node.textContent = text;
+  });
   sizeDigits(el.counterStage, text);
-  el.counterLabel.textContent =
-    armedReset === 'counter' ? 'Tap again to reset' : count === 0 ? 'Tap to count' : 'Counter';
+
+  let label = count === 0 ? 'Tap to count' : 'Counter';
+  if (goal) label = over ? `${over} over` : met ? 'Done' : `Goal ${goal}`;
+  if (armedReset === 'counter') label = 'Tap again to reset';
+  el.counterLabels.forEach((node) => {
+    node.textContent = label;
+  });
+  el.counterTap.setAttribute('aria-label', `Count one. ${label}, ${count}`);
+  el.goalHint.textContent = goal ? 'Pull up to change the goal' : 'Pull up to set a goal';
+
+  el.counterStage.style.setProperty('--rest', `${(1 - share) * 100}%`);
+  el.counterStage.classList.toggle('is-done', met && armedReset !== 'counter');
+  el.counterStage.classList.toggle('is-over', over > 0);
+  el.counterStage.classList.toggle('is-lit', share > 0.2);
+  syncChrome();
+}
+
+// =========================================================
+// GOAL WHEEL (pulling up on the counter opens it and winds it)
+// =========================================================
+
+const wheelRow = () => el.goalWheel.firstElementChild.offsetHeight;
+const wheelValue = () =>
+  Math.max(0, Math.min(MAX_GOAL, Math.round(el.goalWheel.scrollTop / wheelRow())));
+
+function openGoalWheel() {
+  if (!el.goalWheel.firstChild) {
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i <= MAX_GOAL; i++) {
+      const row = document.createElement('div');
+      row.textContent = String(i);
+      frag.appendChild(row);
+    }
+    el.goalWheel.appendChild(frag);
+    el.goalWheel.setAttribute('aria-valuemax', String(MAX_GOAL));
+  }
+  setArmedReset(null);
+  pickingGoal = true;
+  el.goalPicker.classList.remove('hidden');
+  // Nothing is lost by Start at 0, so there is nothing to close
+  el.goalCloseBtn.classList.toggle('hidden', counterState.count === 0);
+  el.goalWheel.scrollTop = counterState.goal * wheelRow();
+  el.goalWheel.setAttribute('aria-valuenow', String(counterState.goal));
+  syncChrome();
+}
+
+function closeGoalWheel() {
+  stopGlide();
+  pull = null;
+  pickingGoal = false;
+  el.goalPicker.classList.add('hidden');
+  syncChrome();
+  reloadIfSafe();
+}
+
+function startCounting() {
+  const goal = wheelValue();
+  closeGoalWheel();
+  counterState = { ...counterState, goal };
+  setCount(0);
+  setCounting(true);
+}
+
+function stopGlide() {
+  if (glideRaf !== null) window.cancelAnimationFrame(glideRaf);
+  glideRaf = null;
+  el.goalWheel.classList.remove('is-free');
+}
+
+// The pull that opens the wheel cannot turn into a native scroll, so the wheel is moved with
+// the finger and then left to run down, resting on a whole number. Every later swipe is native.
+function glideWheel(velocity) {
+  const row = wheelRow();
+  const from = el.goalWheel.scrollTop;
+  const rest = Math.round((from + velocity * 500) / row);
+  const to = Math.max(0, Math.min(MAX_GOAL, rest)) * row;
+  if (reducedMotion.matches || Math.abs(to - from) < 1) {
+    el.goalWheel.scrollTop = to;
+    stopGlide();
+    return;
+  }
+  const startedAt = performance.now();
+  const step = (now) => {
+    const left = (to - from) * Math.exp(-Math.max(0, now - startedAt) / 325);
+    if (Math.abs(left) < 0.5) {
+      el.goalWheel.scrollTop = to;
+      stopGlide();
+      return;
+    }
+    el.goalWheel.scrollTop = to - left;
+    glideRaf = window.requestAnimationFrame(step);
+  };
+  glideRaf = window.requestAnimationFrame(step);
+}
+
+function bindPull() {
+  const stage = el.counterStage;
+  stage.addEventListener('pointerdown', (event) => {
+    pullJustEnded = false;
+    if (pull || pickingGoal || event.button !== 0 || isLandscape()) return;
+    if (event.target.closest('.page-controls')) return;
+    pull = { id: event.pointerId, x: event.clientX, y: event.clientY, winding: false };
+  });
+  stage.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== pull?.id) return;
+    const up = pull.y - event.clientY;
+    if (!pull.winding) {
+      // Pulling down only means something when there is a goal to lower
+      const far = counterState.goal ? Math.abs(up) : up;
+      if (far < PULL_START_PX || far < Math.abs(event.clientX - pull.x)) return;
+      openGoalWheel();
+      el.goalWheel.classList.add('is-free');
+      stage.setPointerCapture?.(event.pointerId);
+      Object.assign(pull, { winding: true, y: event.clientY, from: el.goalWheel.scrollTop });
+      pull.last = { y: event.clientY, t: event.timeStamp, v: 0 };
+      return;
+    }
+    el.goalWheel.scrollTop = pull.from + up;
+    const dt = event.timeStamp - pull.last.t;
+    if (dt > 0) {
+      const v = (pull.last.y - event.clientY) / dt;
+      pull.last = { y: event.clientY, t: event.timeStamp, v: pull.last.v * 0.4 + v * 0.6 };
+    }
+  });
+  const release = (event) => {
+    if (event.pointerId !== pull?.id) return;
+    const { winding, last } = pull;
+    pull = null;
+    if (!winding) return;
+    pullJustEnded = true; // the click that may follow is the end of the pull, not a count
+    window.setTimeout(() => (pullJustEnded = false), 60);
+    glideWheel(event.timeStamp - last.t > 80 ? 0 : last.v);
+  };
+  stage.addEventListener('pointerup', release);
+  stage.addEventListener('pointercancel', release);
+  stage.addEventListener(
+    'click',
+    (event) => {
+      if (!pullJustEnded) return;
+      pullJustEnded = false;
+      event.stopPropagation();
+      event.preventDefault();
+    },
+    true
+  );
+
+  // A finger on the wheel stops it, as on any scroller
+  ['pointerdown', 'touchstart', 'wheel'].forEach((type) => {
+    el.goalWheel.addEventListener(type, () => glideRaf !== null && stopGlide(), { passive: true });
+  });
+  el.goalWheel.addEventListener(
+    'scroll',
+    () => el.goalWheel.setAttribute('aria-valuenow', String(wheelValue())),
+    { passive: true }
+  );
+  el.goalHint.addEventListener('click', openGoalWheel);
+  el.goalStartBtn.addEventListener('click', startCounting);
+  el.goalCloseBtn.addEventListener('click', closeGoalWheel);
 }
 
 // =========================================================
@@ -903,6 +1085,8 @@ function bindEvents() {
     if (counterState.count > 0) confirmReset('counter', () => setCount(0));
   });
 
+  bindPull();
+
   // Full-screen StandBy (Timer) controls
   el.pauseBtn.addEventListener('click', () => {
     pulse(0);
@@ -938,6 +1122,8 @@ function bindEvents() {
 
   window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
     lastLayoutKey = '';
+    el.counterStage.classList.remove('is-moving'); // the fill changes direction, not amount
+    if (pickingGoal) closeGoalWheel();
     if (getActiveScreen() === 'main') {
       scrollPagerToMode(prefs.mode, false);
     }
@@ -961,7 +1147,7 @@ let reloadPending = false;
 
 // A paused stopwatch and the count are saved, so a reload brings them back as they were
 function isSafeToReload() {
-  return getActiveScreen() === 'main' && stopwatchState.status !== 'running' && !counting && !pickersInUse;
+  return getActiveScreen() === 'main' && stopwatchState.status !== 'running' && !counting && !pickingGoal && !pickersInUse;
 }
 
 function reloadIfSafe() {

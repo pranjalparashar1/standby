@@ -154,9 +154,15 @@
       <!-- Slide 3: Counter (the page is the full screen; a tap anywhere counts) -->
       <section class="mode-slide mode-slide-full" data-mode="counter" aria-label="Counter">
         <div id="counter-stage" class="page-stage">
-          <div id="counter-label" class="page-label">Tap to count</div>
-          <div id="counter-digits" class="page-digits" aria-live="polite">0</div>
+          <div id="counter-face" class="page-face">
+            <div class="page-label js-counter-label">Tap to count</div>
+            <div class="page-digits js-counter-digits">0</div>
+          </div>
+          <div class="goal-fill" aria-hidden="true">
+            <div id="goal-fill-inner" class="goal-fill-inner"></div>
+          </div>
           <button id="counter-tap" type="button" class="page-tap" aria-label="Count one"></button>
+          <button id="goal-hint" type="button" class="goal-hint">Pull up to set a goal</button>
           <div class="page-controls">
             <button id="counter-dec-btn" type="button" class="page-btn page-btn-small" aria-label="Take one back">
               <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
@@ -169,6 +175,17 @@
                 <path d="M12 1.8v6.4l-4.8-3.2z" fill="currentColor" />
               </svg>
             </button>
+          </div>
+          <div id="goal-picker" class="goal-picker hidden">
+            <div id="goal-wheel" class="goal-wheel" tabindex="0" role="slider" aria-label="Goal" aria-valuemin="0"></div>
+            <div class="page-controls">
+              <button id="goal-start-btn" type="button" class="start-btn page-start">Start</button>
+              <button id="goal-close-btn" type="button" class="page-btn page-btn-small" aria-label="Keep the count as it was">
+                <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
       </section>
