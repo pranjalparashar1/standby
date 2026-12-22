@@ -8,7 +8,6 @@ export const STOPWATCH_KEY = 'standby_stopwatch_state_v1';
 export const COUNTER_KEY = 'standby_counter_state_v1';
 export const PREFS_KEY = 'standby_prefs_v2';
 export const DAILY_KEY = 'standby_daily_total_v1';
-export const MAX_GOAL = 999;
 
 /**
  * Format remaining milliseconds for StandBy display.
@@ -78,24 +77,6 @@ export function readTimerState(saved) {
   if (saved.status === 'running') return Number.isFinite(saved.endTimeMs) ? saved : null;
   if (saved.status === 'paused') return isAmount(saved.remainingMs) ? saved : null;
   return saved.status === 'finished' || saved.status === 'idle' ? saved : null;
-}
-
-/**
- * Check a saved count before using it. A goal of 0 means there is none.
- */
-export function readCounterState(saved) {
-  if (!saved || !isAmount(saved.count)) return null;
-  const goal = isAmount(saved.goal) ? Math.min(MAX_GOAL, Math.floor(saved.goal)) : 0;
-  return { count: Math.floor(saved.count), goal };
-}
-
-/**
- * Where a count stands against its goal: how full the screen is (0 to 1), whether the goal
- * is exactly met, and how far past it the count has gone.
- */
-export function getGoalProgress({ count, goal }) {
-  if (!goal) return { share: 0, met: false, over: 0 };
-  return { share: Math.min(1, count / goal), met: count === goal, over: Math.max(0, count - goal) };
 }
 
 /**

@@ -14,8 +14,6 @@ import {
   formatCumulative,
   readTimerState,
   readStopwatchState,
-  readCounterState,
-  getGoalProgress,
   getLastActiveMs,
   addToDailyTotal,
 } from '../timer-core.js';
@@ -147,19 +145,4 @@ test('1.0.2: saved timers and stopwatches that cannot be resumed are set aside',
   assert.equal(readStopwatchState(stopwatch), stopwatch);
   assert.equal(readStopwatchState({ status: 'running', accumulatedMs: 0 }), null);
   assert.equal(readStopwatchState({ status: 'zzz', accumulatedMs: 0 }), null);
-});
-
-test('a saved count is checked, and older ones without a goal still load', () => {
-  assert.deepEqual(readCounterState({ active: true, count: 7 }), { count: 7, goal: 0 });
-  assert.deepEqual(readCounterState({ count: 7.9, goal: 15 }), { count: 7, goal: 15 });
-  assert.deepEqual(readCounterState({ count: 7, goal: 'x' }), { count: 7, goal: 0 });
-  assert.equal(readCounterState({ count: null }), null);
-  assert.equal(readCounterState(null), null);
-});
-
-test('goal progress fills to the goal, then reports how far past it the count is', () => {
-  assert.deepEqual(getGoalProgress({ count: 9, goal: 0 }), { share: 0, met: false, over: 0 });
-  assert.deepEqual(getGoalProgress({ count: 5, goal: 20 }), { share: 0.25, met: false, over: 0 });
-  assert.deepEqual(getGoalProgress({ count: 20, goal: 20 }), { share: 1, met: true, over: 0 });
-  assert.deepEqual(getGoalProgress({ count: 22, goal: 20 }), { share: 1, met: false, over: 2 });
 });
