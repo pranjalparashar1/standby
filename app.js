@@ -544,6 +544,7 @@ function renderCounter() {
 
   const isLandscape = window.matchMedia('(orientation: landscape)').matches;
   const len = text.length;
+  el.counterInlineValue.style.setProperty('--digits', len);
   const key = `${len}-${isLandscape ? 'L' : 'P'}`;
   if (key === lastCounterLayoutKey) return;
   lastCounterLayoutKey = key;

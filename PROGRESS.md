@@ -3,7 +3,7 @@
 This file is the shared memory for whoever works on StandBy, whichever assistant that is. Read it from top to bottom before changing anything. GitHub is the source of truth, so check this file against it.
 
 ## Current state
-- **Version**: `v1.1.2`
+- **Version**: `v1.1.3`
 - **Repo**: `https://github.com/pranjalparashar1/standby` (default branch: `main`)
 - **Live URL**: `https://pranjalparashar1.github.io/standby/`, deployed by `.github/workflows/pages.yml` on every push to `main`
 - **Main screen**: a swipe pager across Timer, Stopwatch and Counter with an icon bar on top and `Today · Xm` near the bottom. The stopwatch and counter work in place; tapping their readout opens them full screen.
@@ -31,6 +31,7 @@ This file is the shared memory for whoever works on StandBy, whichever assistant
 ## Changelog
 Newest first. Entries before `v1.0.1` had no version numbers; together they are `v1.0.0`.
 
+- **2026-12-22 (`v1.1.3`)**: **The count fills its page on the main screen too.** The card takes the room between the icon bar and the buttons, and the digits fill the card (container query units, so it needs Safari 16 or newer). The timer and stopwatch pages are unchanged. Looked at in Chromium at four sizes and in WebKitGTK; not checked on an iPhone.
 - **2026-12-22 (`v1.1.2`)**: **The full screen count is as big as the screen allows.** The owner found it too small. The digits now grow until they meet the buttons or a screen edge, in place of a fixed size. On a 393×852 screen a single digit went from 112px to 374px tall, and in landscape from 145px to 272px. Long counts gain little, because they were already limited by the width. Buttons, label and the timer screen are unchanged. Measured in Chromium at four sizes and looked at in WebKitGTK; not checked on an iPhone.
 - **2026-12-22**: Corrected the `v1.1.1` entry, which said the fault simply predated `v1.1.0`, and added the rule on facts and guesses. Docs only.
 - **2026-12-22 (`v1.1.1`)**: **The fill always matches the time.** The owner saw a 25 minute timer half filled at 1 minute. The fill is now rebuilt at every size change.
