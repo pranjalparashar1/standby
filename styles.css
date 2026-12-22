@@ -546,6 +546,9 @@ body {
 .page-controls > button {
   pointer-events: auto;
 }
+.page-leave {
+  display: none;
+}
 .page-btn:active {
   transform: scale(0.93);
   opacity: 0.85;
@@ -572,8 +575,16 @@ body {
   .goal-fill-inner {
     transform: translateX(var(--rest, 100%));
   }
-  .goal-hint {
+  /* On its side the phone is a display: nothing to set up, only what the page is for */
+  .goal-hint,
+  #stopwatch-reset-btn {
     display: none;
+  }
+  .setup-view.is-quiet .page-leave {
+    display: inline-flex;
+  }
+  .setup-view.is-quiet .mode-pager {
+    overflow-x: hidden;
   }
   .page-digits {
     top: auto;

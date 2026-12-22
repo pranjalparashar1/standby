@@ -36,6 +36,7 @@ let counterState = loadCounterState();
 let prefs = loadPrefs();
 let peeking = false; // a tap has brought the icon bar back over a running stopwatch
 let peekTimeoutId = null;
+let steppedOut = false; // Close was tapped with the phone on its side
 let counting = false; // the count was tapped a moment ago
 let countingTimeoutId = null;
 let pickingGoal = false; // the goal wheel is open
@@ -354,7 +355,8 @@ function syncView() {
 
 // The icon bar and Today fade while the stopwatch runs or the count is being tapped, so the
 // number is all there is. A running stopwatch brings them back for a moment on a tap and for
-// good on Pause; the counter brings them back when the tapping stops.
+// good on Pause; the counter brings them back when the tapping stops. With the phone on its side
+// they stay away until Close, and come back only to change page.
 function syncChrome() {
   if (pickingGoal && prefs.mode !== 'counter') closeGoalWheel();
   el.setupView.classList.toggle('on-full-page', prefs.mode !== 'timer');
@@ -367,16 +369,24 @@ function syncChrome() {
 }
 
 function isQuiet() {
+  // On its side a page is always the full screen, until Close
+  if (isLandscape()) return prefs.mode !== 'timer' && !steppedOut;
   if (prefs.mode === 'stopwatch') return stopwatchState.status === 'running' && !peeking;
   return prefs.mode === 'counter' && (counting || pickingGoal);
 }
 
 function setCounting(on) {
+  if (on) steppedOut = false;
   clearTimeout(countingTimeoutId);
   counting = on;
   if (on) countingTimeoutId = window.setTimeout(() => setCounting(false), CHROME_MS);
   syncChrome();
   reloadIfSafe();
+}
+
+function stepOut(on) {
+  steppedOut = on;
+  syncChrome();
 }
 
 function peek(on) {
@@ -890,6 +900,7 @@ function scrollPagerToMode(mode, smooth = true) {
 
 function selectMode(mode, scroll = true) {
   if (!MODES.includes(mode)) return;
+  steppedOut = true; // the icon bar was in use, so it stays
   prefs = { mode };
   savePrefs();
   updateModeBarUI(mode);
@@ -1031,6 +1042,7 @@ function bindEvents() {
         const idx = Math.max(0, Math.min(MODES.length - 1, Math.round(el.modePager.scrollLeft / w)));
         const mode = MODES[idx];
         if (mode !== prefs.mode) {
+          steppedOut = true;
           prefs = { mode };
           savePrefs();
           updateModeBarUI(mode);
@@ -1067,8 +1079,14 @@ function bindEvents() {
   el.stopwatchPauseBtn.addEventListener('click', () => toggleStopwatchPause());
   el.stopwatchResetBtn.addEventListener('click', () => confirmReset('stopwatch', resetStopwatch));
   el.stopwatchStage.addEventListener('click', (event) => {
+    if (event.target.closest('.js-leave')) return;
+    stepOut(false);
     if (event.target.closest('button')) peek(false);
     else if (stopwatchState.status === 'running') peek(!peeking);
+  });
+
+  document.querySelectorAll('.js-leave').forEach((button) => {
+    button.addEventListener('click', () => stepOut(true));
   });
 
   // Counter
@@ -1124,6 +1142,7 @@ function bindEvents() {
     lastLayoutKey = '';
     el.counterStage.classList.remove('is-moving'); // the fill changes direction, not amount
     if (pickingGoal) closeGoalWheel();
+    stepOut(false);
     if (getActiveScreen() === 'main') {
       scrollPagerToMode(prefs.mode, false);
     }

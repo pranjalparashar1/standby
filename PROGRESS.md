@@ -3,14 +3,14 @@
 This file is the shared memory for whoever works on StandBy, whichever assistant that is. Read it from top to bottom before changing anything. GitHub is the source of truth, so check this file against it.
 
 ## Current state
-- **Version**: `v1.4.0`
+- **Version**: `v1.5.0`
 - **Repo**: `https://github.com/pranjalparashar1/standby` (default branch: `main`)
 - **Live URL**: `https://pranjalparashar1.github.io/standby/`, deployed by `.github/workflows/pages.yml` on every push to `main`
-- **Main screen**: a swipe pager across Timer, Stopwatch and Counter with an icon bar on top and `Today · Xm` near the bottom. The stopwatch and counter pages are themselves the full screen: the icon bar and `Today` fade while they are in use. A tap anywhere on the counter counts, and pulling up sets a goal that the taps fill the screen towards.
+- **Main screen**: a swipe pager across Timer, Stopwatch and Counter with an icon bar on top and `Today · Xm` near the bottom. The stopwatch and counter pages are themselves the full screen: the icon bar and `Today` fade while they are in use. A tap anywhere on the counter counts, and pulling up sets a goal that the taps fill the screen towards. On its side the phone shows only the page in use, until Close.
 - **Look**: Classic OLED only, except that a count past its goal uses the reds of the old Night look. Night is archived at tag `v-classic-night`, Retro at `v-all-looks`.
 
 ## Next steps
-1. **Owner:** try the items under "Needs the iPhone" in the newest pull request.
+1. **Owner:** try the items under "Needs the iPhone" in the pull requests for `v1.2.0` to `v1.5.0`.
 2. **Next build:** segment the daily total by task or category.
 
 ## Working rules
@@ -32,6 +32,7 @@ This file is the shared memory for whoever works on StandBy, whichever assistant
 ## Changelog
 Newest first. Entries before `v1.0.1` had no version numbers; together they are `v1.0.0`.
 
+- **2026-12-22 (`v1.5.0`)**: **On its side, the phone is a display.** The stopwatch and counter always show full screen there: no icon bar, no `Today`, no swiping between pages, and no goal to set. The stopwatch can be started, paused and closed. The counter counts on a tap and keeps minus, reset and close, as the owner asked. Close brings the icon bar back so another page can be chosen; the next count, Start or Pause, or turning the phone, goes back to full screen. The timer is unchanged. Tried in Chromium at 852×393 and 568×320, and in WebKitGTK; not checked on an iPhone.
 - **2026-12-22 (`v1.4.0`)**: **Pull up on the counter to wind up a goal.** Pulling up (or tapping "Pull up to set a goal") opens a wheel from 0 to 999 in steps of one. It rests where it is left, and counting starts from 0 only when Start is pressed. Start at 0 means no goal. The screen then fills with each tap. At the goal it is full, the label reads Done and the number flashes three times. Tapping past it carries on counting on the reds of the old Night look (`v-classic-night`), with the label showing how far over. Minus goes back, and reset keeps the goal. The owner asked for the wheel, the single steps, 0 in place of "No goal", no fill while the goal is being set, and the reds. Tried in Chromium with simulated touches at the same four sizes, and in WebKitGTK with simulated events; not checked on an iPhone.
 - **2026-12-22 (`v1.3.0`)**: **The counter page is the full screen.** Tap anywhere to count; minus and reset stay as buttons, and there is no second view to open. The icon bar and `Today` fade while counting and return three seconds after the last tap. The screen stays on for ten minutes after the last tap, where before it stayed on for as long as the full screen counter was open. Looked at in Chromium at the same four sizes, and in WebKitGTK; not checked on an iPhone.
 - **2026-12-22 (`v1.2.0`)**: **The stopwatch page is the full screen.** The owner chose this from four mockups. The number is as big as the screen allows and never moves. Start makes the icon bar and `Today` fade; Pause brings them back for good, and a tap on the page for three seconds. Swiping works throughout. The card, its second full screen view and its close button are gone, so the timer screen now only draws the timer. The pages lie behind the icon bar and `Today`, where before they sat between them. Android browsers no longer hide their own bars for the stopwatch; the timer still does. Looked at in Chromium at 320×568, 568×320, 393×852 and 852×393, and in WebKitGTK; not checked on an iPhone.
