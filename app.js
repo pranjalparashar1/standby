@@ -6,7 +6,6 @@ import {
   DAILY_KEY,
   formatRemaining,
   formatElapsed,
-  computeElapsedProgress,
   getRemainingMs,
   getStopwatchElapsedMs,
   createRunningTimer,
@@ -20,17 +19,12 @@ import {
   getLocalDateKey,
   formatCumulative,
 } from './timer-core.js';
-import { createGlass } from './glass.js';
-import { createLiquid, askForMotion } from './liquid.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
 const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer or a count keeps the screen on
 const CONFIRM_MS = 4000; // how long a first tap on a reset waits for the second
 const CHROME_MS = 3000; // how long the icon bar stays after a tap, or stays away after a count
 const MODES = ['timer', 'stopwatch', 'counter'];
-// How the timer looks. The word above Today goes through these in order.
-const LOOKS = ['classic', 'glass', 'liquid'];
-const LOOK_NAMES = { classic: 'Classic', glass: 'Glass', liquid: 'Liquid' };
 
 let timerState = loadTimerState();
 let stopwatchState = loadStopwatchState();
@@ -49,10 +43,6 @@ let wakeLockBusy = false;
 let doneAwakeTimeoutId = null;
 let tickTimeoutId = null;
 let fillAnimations = [];
-let glass = null; // made when the Glass look is first shown
-let glassTimeoutId = null;
-let liquid = null; // made when the Liquid look is first shown
-let motion = 'ask'; // may the tilt be read? iPhones forget the answer when the app closes
 let lastLayoutKey = '';
 let lastDigitsText = '';
 let lastLabelText = '';
@@ -81,7 +71,6 @@ const el = {
   selectMinutes: document.getElementById('select-minutes'),
   selectSeconds: document.getElementById('select-seconds'),
   startBtn: document.getElementById('start-btn'),
-  lookBtn: document.getElementById('look-btn'),
   dailySummary: document.getElementById('daily-summary'),
 
   // Stopwatch
@@ -201,15 +190,13 @@ function saveCounterState() {
 function loadPrefs() {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
-    return {
-      mode: MODES.includes(saved?.mode) ? saved.mode : 'timer',
-      look: LOOKS.includes(saved?.look) ? saved.look : 'classic',
-      noMotion: saved?.noMotion === true, // the question about motion was answered with no
-    };
+    if (saved && MODES.includes(saved.mode)) {
+      return { mode: saved.mode };
+    }
   } catch {
     // Ignore storage errors
   }
-  return { mode: 'timer', look: 'classic' };
+  return { mode: 'timer' };
 }
 
 function savePrefs() {
@@ -399,7 +386,6 @@ function peek(on) {
 // =========================================================
 
 function startTimer(durationMs) {
-  wantMotion();
   enterFullscreen();
   timerState = createRunningTimer(durationMs);
   saveTimerState();
@@ -463,8 +449,6 @@ function setCount(count) {
 }
 
 function togglePauseOrReplay() {
-  wantMotion();
-  liquid?.nudge();
   if (timerState.status === 'running') {
     if (getRemainingMs(timerState) <= 0) {
       refresh(); // it ended just as Pause was tapped
@@ -591,15 +575,6 @@ function renderCounter() {
 function syncFill() {
   fillAnimations.forEach((animation) => animation.cancel());
   fillAnimations = [];
-  clearTimeout(glassTimeoutId);
-  el.standbyView.classList.remove('look-glass');
-  const isLiquid = prefs.look === 'liquid' && getActiveScreen() === 'timer';
-  el.standbyView.classList.toggle('look-liquid', isLiquid);
-  if (isLiquid) {
-    showLiquid();
-    return;
-  }
-  liquid?.stop();
   if (getActiveScreen() !== 'timer' || typeof el.fillMask.animate !== 'function') return;
 
   const isLandscape = window.matchMedia('(orientation: landscape)').matches;
@@ -624,75 +599,6 @@ function syncFill() {
     animation.currentTime = elapsedMs;
     if (timerState.status !== 'running') animation.pause();
   });
-  if (prefs.look === 'glass') showGlass();
-}
-
-// =========================================================
-// LOOKS (Timer only)
-// =========================================================
-
-function renderLook() {
-  const name = LOOK_NAMES[prefs.look];
-  el.lookBtn.textContent = name;
-  el.lookBtn.setAttribute('aria-label', `Look: ${name}`);
-}
-
-function nextLook() {
-  prefs = { ...prefs, look: LOOKS[(LOOKS.indexOf(prefs.look) + 1) % LOOKS.length] };
-  savePrefs();
-  renderLook();
-  morphIn(el.lookBtn);
-  if (prefs.look === 'liquid') wantMotion(true);
-}
-
-const fillProgress = () =>
-  computeElapsedProgress(getRemainingMs(timerState), timerState.durationMs);
-
-// How long the edge of the fill takes to move a third of a pixel, which is one dot on an iPhone.
-// Drawing more often than that would show nothing new.
-function msPerDot() {
-  const sideways = isLandscape() && prefs.look !== 'liquid'; // a liquid always rises
-  const length = sideways ? el.fillMask.clientWidth : el.fillMask.clientHeight;
-  return Math.max(16, timerState.durationMs / (Math.max(1, length) * 3));
-}
-
-function showGlass() {
-  if (!glass) glass = createGlass([el.pauseBtn, el.cancelBtn], syncFill);
-  if (!glass.ready) return; // no WebGL just now: the plain buttons stay
-  el.standbyView.classList.add('look-glass');
-  drawGlass();
-}
-
-function drawGlass() {
-  const upright = !isLandscape();
-  const progress = fillProgress();
-  const { clientWidth, clientHeight } = el.fillMask;
-  glass.draw(upright ? clientHeight * (1 - progress) : clientWidth * progress, upright);
-  if (timerState.status === 'running') glassTimeoutId = window.setTimeout(drawGlass, msPerDot());
-}
-
-function showLiquid() {
-  liquid ??= createLiquid(el.fillMask, {
-    getFill: fillProgress,
-    getWait: () => (timerState.status === 'running' ? msPerDot() : null),
-    isCalm: () => reducedMotion.matches,
-  });
-  liquid.start();
-  liquid.sense(motion === 'granted' && !reducedMotion.matches);
-}
-
-// An iPhone shows its question about motion only in answer to a tap, and asks again each time the
-// app has been closed. So it comes when Liquid is chosen and, after that, with the first Start or
-// Pause. Once the answer was no, only choosing Liquid again asks.
-async function wantMotion(chosen = false) {
-  if (prefs.look !== 'liquid' || motion === 'granted' || reducedMotion.matches) return;
-  if (prefs.noMotion && !chosen) return;
-  motion = await askForMotion();
-  if (motion !== 'ask') {
-    prefs = { ...prefs, noMotion: motion === 'denied' };
-    savePrefs();
-  }
-  syncFill();
 }
 
 // =========================================================
@@ -822,7 +728,7 @@ function scrollPagerToMode(mode, smooth = true) {
 function selectMode(mode, scroll = true) {
   if (!MODES.includes(mode)) return;
   steppedOut = true; // the icon bar was in use, so it stays
-  prefs = { ...prefs, mode };
+  prefs = { mode };
   savePrefs();
   updateModeBarUI(mode);
   if (scroll) scrollPagerToMode(mode, true);
@@ -964,7 +870,7 @@ function bindEvents() {
         const mode = MODES[idx];
         if (mode !== prefs.mode) {
           steppedOut = true;
-          prefs = { ...prefs, mode };
+          prefs = { mode };
           savePrefs();
           updateModeBarUI(mode);
         }
@@ -1028,8 +934,6 @@ function bindEvents() {
     pulse(1);
     cancelAndExit();
   });
-
-  el.lookBtn.addEventListener('click', nextLook);
 
   // Daily cumulative summary
   el.dailySummary.addEventListener('click', () => {
@@ -1125,12 +1029,10 @@ function registerServiceWorker() {
 
 populateSelects();
 updateModeBarUI(prefs.mode);
-renderLook();
 renderDailySummary();
 syncView();
 bindEvents();
 syncWakeLock();
 startBurnInShift();
-wantMotion(); // answers without a tap where the phone doesn't ask, or remembers
 registerServiceWorker();
 refresh();

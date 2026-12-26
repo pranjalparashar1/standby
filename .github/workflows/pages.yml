@@ -35,7 +35,7 @@ jobs:
       - name: Stage static site
         run: |
           mkdir -p _site/icons
-          cp index.html styles.css app.js timer-core.js glass.js liquid.js manifest.webmanifest sw.js _site/
+          cp index.html styles.css app.js timer-core.js manifest.webmanifest sw.js _site/
           cp icons/* _site/icons/
           # Stamp this deploy into sw.js so installed copies see a new version and update themselves
           sed -i "s/__BUILD__/${GITHUB_SHA::12}/" _site/sw.js
