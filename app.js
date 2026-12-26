@@ -6,6 +6,7 @@ import {
   DAILY_KEY,
   formatRemaining,
   formatElapsed,
+  computeElapsedProgress,
   getRemainingMs,
   getStopwatchElapsedMs,
   createRunningTimer,
@@ -19,12 +20,16 @@ import {
   getLocalDateKey,
   formatCumulative,
 } from './timer-core.js';
+import { createGlass } from './glass.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
 const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer or a count keeps the screen on
 const CONFIRM_MS = 4000; // how long a first tap on a reset waits for the second
 const CHROME_MS = 3000; // how long the icon bar stays after a tap, or stays away after a count
 const MODES = ['timer', 'stopwatch', 'counter'];
+// How the timer looks. The word above Today goes through these in order.
+const LOOKS = ['classic', 'glass'];
+const LOOK_NAMES = { classic: 'Classic', glass: 'Glass' };
 
 let timerState = loadTimerState();
 let stopwatchState = loadStopwatchState();
@@ -43,6 +48,8 @@ let wakeLockBusy = false;
 let doneAwakeTimeoutId = null;
 let tickTimeoutId = null;
 let fillAnimations = [];
+let glass = null; // made when the Glass look is first shown
+let glassTimeoutId = null;
 let lastLayoutKey = '';
 let lastDigitsText = '';
 let lastLabelText = '';
@@ -71,6 +78,7 @@ const el = {
   selectMinutes: document.getElementById('select-minutes'),
   selectSeconds: document.getElementById('select-seconds'),
   startBtn: document.getElementById('start-btn'),
+  lookBtn: document.getElementById('look-btn'),
   dailySummary: document.getElementById('daily-summary'),
 
   // Stopwatch
@@ -190,13 +198,14 @@ function saveCounterState() {
 function loadPrefs() {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
-    if (saved && MODES.includes(saved.mode)) {
-      return { mode: saved.mode };
-    }
+    return {
+      mode: MODES.includes(saved?.mode) ? saved.mode : 'timer',
+      look: LOOKS.includes(saved?.look) ? saved.look : 'classic',
+    };
   } catch {
     // Ignore storage errors
   }
-  return { mode: 'timer' };
+  return { mode: 'timer', look: 'classic' };
 }
 
 function savePrefs() {
@@ -575,6 +584,8 @@ function renderCounter() {
 function syncFill() {
   fillAnimations.forEach((animation) => animation.cancel());
   fillAnimations = [];
+  clearTimeout(glassTimeoutId);
+  el.standbyView.classList.remove('look-glass');
   if (getActiveScreen() !== 'timer' || typeof el.fillMask.animate !== 'function') return;
 
   const isLandscape = window.matchMedia('(orientation: landscape)').matches;
@@ -599,6 +610,46 @@ function syncFill() {
     animation.currentTime = elapsedMs;
     if (timerState.status !== 'running') animation.pause();
   });
+  if (prefs.look === 'glass') showGlass();
+}
+
+// =========================================================
+// LOOKS (Timer only)
+// =========================================================
+
+function renderLook() {
+  const name = LOOK_NAMES[prefs.look];
+  el.lookBtn.textContent = name;
+  el.lookBtn.setAttribute('aria-label', `Look: ${name}`);
+}
+
+function nextLook() {
+  prefs = { ...prefs, look: LOOKS[(LOOKS.indexOf(prefs.look) + 1) % LOOKS.length] };
+  savePrefs();
+  renderLook();
+  morphIn(el.lookBtn);
+}
+
+// How long the edge of the fill takes to move a third of a pixel, which is one dot on an iPhone.
+// Drawing more often than that would show nothing new.
+function msPerDot() {
+  const length = isLandscape() ? el.fillMask.clientWidth : el.fillMask.clientHeight;
+  return Math.max(16, timerState.durationMs / (Math.max(1, length) * 3));
+}
+
+function showGlass() {
+  if (!glass) glass = createGlass([el.pauseBtn, el.cancelBtn], syncFill);
+  if (!glass.ready) return; // no WebGL just now: the plain buttons stay
+  el.standbyView.classList.add('look-glass');
+  drawGlass();
+}
+
+function drawGlass() {
+  const upright = !isLandscape();
+  const progress = computeElapsedProgress(getRemainingMs(timerState), timerState.durationMs);
+  const { clientWidth, clientHeight } = el.fillMask;
+  glass.draw(upright ? clientHeight * (1 - progress) : clientWidth * progress, upright);
+  if (timerState.status === 'running') glassTimeoutId = window.setTimeout(drawGlass, msPerDot());
 }
 
 // =========================================================
@@ -728,7 +779,7 @@ function scrollPagerToMode(mode, smooth = true) {
 function selectMode(mode, scroll = true) {
   if (!MODES.includes(mode)) return;
   steppedOut = true; // the icon bar was in use, so it stays
-  prefs = { mode };
+  prefs = { ...prefs, mode };
   savePrefs();
   updateModeBarUI(mode);
   if (scroll) scrollPagerToMode(mode, true);
@@ -870,7 +921,7 @@ function bindEvents() {
         const mode = MODES[idx];
         if (mode !== prefs.mode) {
           steppedOut = true;
-          prefs = { mode };
+          prefs = { ...prefs, mode };
           savePrefs();
           updateModeBarUI(mode);
         }
@@ -934,6 +985,8 @@ function bindEvents() {
     pulse(1);
     cancelAndExit();
   });
+
+  el.lookBtn.addEventListener('click', nextLook);
 
   // Daily cumulative summary
   el.dailySummary.addEventListener('click', () => {
@@ -1029,6 +1082,7 @@ function registerServiceWorker() {
 
 populateSelects();
 updateModeBarUI(prefs.mode);
+renderLook();
 renderDailySummary();
 syncView();
 bindEvents();

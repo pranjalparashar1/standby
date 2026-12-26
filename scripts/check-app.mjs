@@ -28,6 +28,11 @@ for (const file of new Set([...needed, ...shell])) {
   if (!fs.existsSync(file)) errors.push(`${file} is missing`);
 }
 
+const deployed = read('.github/workflows/pages.yml');
+for (const file of new Set(needed)) {
+  if (!file.startsWith('icons/') && !deployed.includes(` ${file} `)) errors.push(`pages.yml does not deploy ${file}`);
+}
+
 // 2. One version everywhere
 const { version } = JSON.parse(read('package.json'));
 const progress = read('PROGRESS.md');
@@ -40,7 +45,7 @@ if (newest !== version) errors.push(`The newest versioned Changelog entry is v${
 const { BASE } = process.env;
 if (BASE) {
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
-  const shipped = /^(index\.html|styles\.css|app\.js|timer-core\.js|sw\.js|manifest\.webmanifest|icons\/)/;
+  const shipped = /^(index\.html|styles\.css|app\.js|timer-core\.js|glass\.js|sw\.js|manifest\.webmanifest|icons\/)/;
   const changed = git('diff', '--name-only', `${BASE}...HEAD`).split('\n').filter((f) => shipped.test(f));
   const before = JSON.parse(git('show', `${BASE}:package.json`)).version;
   const [a, b, c] = before.split('.').map(Number);
