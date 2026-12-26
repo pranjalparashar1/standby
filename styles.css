@@ -631,6 +631,12 @@ body {
   background: rgba(127, 127, 127, 0.18);
 }
 
+/* Liquid: liquid.js cuts the fill to the liquid's outline, so neither part moves by itself */
+.look-liquid .layer-fill,
+.look-liquid .fill-inner {
+  transform: none;
+}
+
 /* Glass: glass.js draws each button on its canvas. A white icon lies over it, and a black copy
    over that, cut off where the yellow ends. */
 .circle-hit {

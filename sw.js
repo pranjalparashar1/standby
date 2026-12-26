@@ -12,6 +12,7 @@ const ASSETS = [
   './app.js',
   './timer-core.js',
   './glass.js',
+  './liquid.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-180.png',

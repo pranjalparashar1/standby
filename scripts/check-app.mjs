@@ -45,7 +45,7 @@ if (newest !== version) errors.push(`The newest versioned Changelog entry is v${
 const { BASE } = process.env;
 if (BASE) {
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
-  const shipped = /^(index\.html|styles\.css|app\.js|timer-core\.js|glass\.js|sw\.js|manifest\.webmanifest|icons\/)/;
+  const shipped = /^(index\.html|styles\.css|app\.js|timer-core\.js|glass\.js|liquid\.js|sw\.js|manifest\.webmanifest|icons\/)/;
   const changed = git('diff', '--name-only', `${BASE}...HEAD`).split('\n').filter((f) => shipped.test(f));
   const before = JSON.parse(git('show', `${BASE}:package.json`)).version;
   const [a, b, c] = before.split('.').map(Number);
