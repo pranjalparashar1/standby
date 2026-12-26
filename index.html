@@ -177,17 +177,14 @@
       </section>
     </div>
 
-    <div class="home-foot">
-      <button id="look-btn" type="button" class="foot-btn look-btn">Classic</button>
-      <button
-        id="daily-summary"
-        type="button"
-        data-reset="daily"
-        class="foot-btn daily-summary"
-      >
-        Today · 0m
-      </button>
-    </div>
+    <button
+      id="daily-summary"
+      type="button"
+      data-reset="daily"
+      class="daily-summary"
+    >
+      Today · 0m
+    </button>
   </main>
 
   <!-- =========================================================
@@ -230,18 +227,8 @@
     <div class="standby-layer layer-hit">
       <div class="timer-stage">
         <div class="timer-controls">
-          <button id="pause-btn" type="button" class="circle-hit" aria-label="Pause">
-            <svg class="icon-svg js-pause-icon" viewBox="0 0 24 24" aria-hidden="true"></svg>
-            <svg class="icon-svg icon-lit js-pause-icon" viewBox="0 0 24 24" aria-hidden="true"></svg>
-          </button>
-          <button id="cancel-btn" type="button" class="circle-hit" aria-label="Cancel and go back">
-            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
-            </svg>
-            <svg class="icon-svg icon-lit" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
-            </svg>
-          </button>
+          <button id="pause-btn" type="button" class="circle-hit" aria-label="Pause"></button>
+          <button id="cancel-btn" type="button" class="circle-hit" aria-label="Cancel and go back"></button>
         </div>
         <div class="timer-readout">
           <span id="sr-readout" class="sr-only">25:00</span>
