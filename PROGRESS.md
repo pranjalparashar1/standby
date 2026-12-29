@@ -3,7 +3,7 @@
 This file is the shared memory for whoever works on StandBy, whichever assistant that is. Read it from top to bottom before changing anything. GitHub is the source of truth, so check this file against it.
 
 ## Current state
-- **Version**: `v1.21.1`
+- **Version**: `v1.21.2`
 - **Repo**: `https://github.com/pranjalparashar1/standby` (default branch: `main`)
 - **Live URL**: `https://pranjalparashar1.github.io/standby/`, deployed by `.github/workflows/pages.yml` on every push to `main`
 - **Main screen**: the activity's name, how long (hours, minutes, seconds), Start, and `Today · Xm` near the bottom. Nothing else: StandBy is a single timer. The stopwatch, the counter and the icon bar were removed on 2026-12-29 at the owner's word (`docs/Removed.md`); do not bring them back unasked.
@@ -14,7 +14,7 @@ This file is the shared memory for whoever works on StandBy, whichever assistant
 - **Look**: Classic OLED only. Night is archived at tag `v-classic-night`, Retro at `v-all-looks`. Glass and Liquid were tried on the web on 2026-12-26 and taken out the same day; both are complete in commit `7959a89` (`v1.10.0`: `glass.js`, `liquid.js`, `tests/liquid.test.mjs`), for a later native app. Do not bring them back to the web app unasked.
 
 ## Next steps
-1. **Owner:** try `v1.21.1` on the iPhone: the swipe up and down, dragging along the graph, holding a day, moving time from "No activity set", saving a backup to Files and restoring from it, deleting an activity, and changing the activity while the timer runs. None of these has been on an iPhone yet.
+1. **Owner:** try `v1.21.2` on the iPhone: the swipe up and down, dragging along the graph, holding a day, moving time from "No activity set", saving a backup to Files and restoring from it, deleting an activity, and changing the activity while the timer runs. None of these has been on an iPhone yet.
 2. **To offer, not decided:** if the phone refuses to save (storage full), StandBy says nothing.
 
 The mockups the owner chose from on 2026-12-29 (Scale's graph and running totals, more of Apple's colors, the timer in the activity's color): https://claude.ai/artifact/AQEY195AiephXc5LkuStAg.
@@ -38,6 +38,7 @@ The mockups the owner chose from on 2026-12-29 (Scale's graph and running totals
 ## Changelog
 Newest first. Entries before `v1.0.1` had no version numbers; together they are `v1.0.0`.
 
+- **2026-12-29 (`v1.21.2`)**: **Every card has Cancel.** The only way out of a card without saving was a tap beside it, which nothing said. That still works. Tested in Chromium at 393×852, 320×568 and 852×393 on all four cards: it closes, and the saved log is unchanged. Not checked on an iPhone. Tests: 31.
 - **2026-12-29 (`v1.21.1`)**: **A picked day shows Change time.** Correcting a day was only behind a hold on the graph, which nothing on screen said, the same fault the owner found with deleting. While a day is picked, Change time now stands over the graph, where the three dots are otherwise. The hold still works. Tested in Chromium at 393×852, 320×568, 852×393 and 568×320. Not checked on an iPhone. Tests: 31.
 - **2026-12-29 (`v1.21.0`)**: **Save a backup, and restore from it.** The owner: "there also should be a way to essentially export the data now". The three dots over the graph save one JSON file with every activity, all time and the hours the timer ran, through the iPhone's share sheet (a download elsewhere), and restore from it. The menu shows the day of the last one. Restoring only adds (`backup.js`): nothing on the phone is lost, corrections stay, the same file twice adds nothing, and an activity deleted since comes back with its time. On a phone that shares nothing with the backup, all of its time is added to what is there. Not in the file: the timer running now, which menus are chosen in the graph, and the amounts of the old goals. An automatic copy to GitHub was left out: this repo is public, and it would need a key kept on the phone. Tested with 6 unit tests, and in Chromium at four sizes: save, restore on an empty phone, again, a wrong file, and no room to save. The share sheet and the file picker have not been tried on an iPhone. Tests: 31.
 - **2026-12-29 (`v1.20.1`)**: **What looks like it opens, opens.** The owner tapped the arrow beside "Activities": "it brings me back up, even though it looks like a drop-down arrow". That arrow was the way back to the timer. It is now a small timer, and "Activities" has the same double arrow as the activity's name on the timer's page and opens a menu, with a tick on the one in use. "Each day" and "Running totals" work the same, where a tap used to swap them without saying to what. A long month's name is shortened on a small phone on its side, where it was cut off. Tested in Chromium at 393×852, 320×568, 852×393 and 568×320. Not checked on an iPhone. Tests: 25.

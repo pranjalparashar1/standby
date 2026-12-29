@@ -10,6 +10,7 @@ import {
   PLUS,
   TICK,
   activityName,
+  cardHead,
   changeLog,
   closeOverlay,
   escapeHtml,
@@ -351,7 +352,7 @@ function openDayCard(key, event) {
   const card = document.createElement('form');
   card.className = 'card day-card';
   const minutesOf = (id) => Math.floor(timeOn(log, id, key) / MINUTE);
-  card.innerHTML = `<h2>${dayWords(key)}</h2>${rows
+  card.innerHTML = `${cardHead(dayWords(key))}${rows
     .map(({ id, name }, i) => {
       const words = escapeHtml(name);
       return `<div class="day-row"><span>${words}</span>
@@ -397,7 +398,7 @@ function openMoveCard(from, event, { to = null, chosenDay = null, minutes = null
   card.setAttribute('aria-label', 'Move time');
   const all = `All of ${isYear ? year : monthName(month)}`;
   const option = (value, name, ms) => `<option value="${value}"${value === first ? ' selected' : ''}>${name} · ${words(ms)}</option>`;
-  card.innerHTML = `<h2>${escapeHtml(activityName(from) ?? NONE_NAME)}</h2>
+  card.innerHTML = `${cardHead(activityName(from) ?? NONE_NAME)}
     <label class="move-day"${days.length > 1 ? '' : ' hidden'}><select name="day" aria-label="Which day">${days.length > 1 ? option('all', all, timeIn(days)) : ''}${days
       .map((date) => option(date, dayWords(date), timeIn([date])))
       .join('')}</select>${CHEVRONS}</label>

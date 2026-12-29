@@ -124,7 +124,8 @@ export function openOverlay(element, { opener = null, event = null, dim = false,
   veil.className = `veil is-on${dim ? ' is-dim' : ''}`;
   document.body.append(element);
   opener?.setAttribute('aria-expanded', 'true');
-  if (byKeyboard) element.querySelector('button, select, input')?.focus({ preventScroll: true });
+  element.querySelector('.card-cancel')?.addEventListener('click', closeOverlay);
+  if (byKeyboard) element.querySelector('button:not(.card-cancel), select, input')?.focus({ preventScroll: true });
 }
 
 export function closeOverlay() {
@@ -151,6 +152,10 @@ export function placeBy(element, box, { over = false } = {}) {
   element.style.top = `${isUnder ? box.bottom + 8 : Math.max(12, box.top - 8 - height)}px`;
   element.style.transformOrigin = `${middle - left}px ${isUnder ? 0 : 100}%`;
 }
+
+/** The top of a card: its name, and the way out without saving. */
+export const cardHead = (title) =>
+  `<div class="card-head"><h2>${escapeHtml(title)}</h2><button type="button" class="card-cancel">Cancel</button></div>`;
 
 /** A row of a menu; `icon` and `more` are HTML. */
 export const menuRow = (id, icon, name, more = '') =>
@@ -201,7 +206,7 @@ export function openActivityCard(id, event, whenMade = () => {}) {
   card.className = 'card activity-card';
   card.setAttribute('aria-label', activity ? 'Change activity' : 'New activity');
   card.innerHTML = `
-    <h2>${activity ? 'Change activity' : 'New activity'}</h2>
+    ${cardHead(activity ? 'Change activity' : 'New activity')}
     <!-- Named search: Safari offers contacts for a field called "Name", whatever autocomplete says -->
     <input name="search" aria-label="Name" placeholder="Name" maxlength="${NAME_LENGTH}" autocomplete="off" autocorrect="on" autocapitalize="sentences" spellcheck="true" enterkeyhint="${activity ? 'done' : 'next'}" value="${escapeHtml(activity?.name ?? '')}" />
     <div class="anchors" role="group"${activity ? '' : ' hidden'} aria-label="Anchors">${ANCHORS.map(

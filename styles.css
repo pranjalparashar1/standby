@@ -398,6 +398,31 @@ body {
   font-size: 20px;
   font-weight: 600;
 }
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.card h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-cancel {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  height: 44px;
+  margin: -10px -16px -10px 0; /* 44px to tap, without moving the name */
+  padding: 0 16px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: 400 17px var(--font-ui);
+  cursor: pointer;
+  touch-action: manipulation;
+}
 .card input {
   appearance: none;
   -webkit-appearance: none;
