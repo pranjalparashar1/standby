@@ -7,6 +7,7 @@ import {
   dayTotal,
   deleteActivity,
   logFromDaily,
+  moveTime,
   readLog,
   runsOf,
   saveActivity,
@@ -159,4 +160,24 @@ test("1.17.0: every activity's color carries the timer's black digits", () => {
   for (const color of Object.values(COLORS).flat()) {
     assert.ok((light(color) + 0.05) / 0.05 >= 4.5, `${color} is too dark`);
   }
+});
+
+test('1.20.0: time moves to another activity, in part or whole, and the day keeps its total', () => {
+  const log = study();
+  const noon = new Date(2026, 11, 29, 12).getTime();
+  addTime(log, null, 116 * MIN + 20_000, noon);
+  addTime(log, null, 30 * MIN, new Date(2026, 11, 29, 0, 10).getTime()); // 20 minutes of it on the 28th
+  moveTime(log, ['2026-12-29'], 'none', 'a', 60 * MIN);
+  assert.equal(timeOn(log, 'a', '2026-12-29'), 60 * MIN);
+  assert.equal(dayTotal(log, '2026-12-29'), 126 * MIN + 20_000);
+  assert.deepEqual(log.runs.map((run) => run[2]), ['none', 'none']);
+  moveTime(log, ['2026-12-29'], 'none', 'a');
+  assert.deepEqual(log.days['2026-12-29'], { a: 126 * MIN + 20_000 });
+  assert.deepEqual(log.runs.map((run) => run[2]), ['a', 'none']); // the second began on another day
+  moveTime(log, ['2026-12-28', '2026-12-29'], 'a', 'none');
+  moveTime(log, ['2026-12-28', '2026-12-29'], 'none', 'a');
+  assert.deepEqual(log.days, { '2026-12-28': { a: 20 * MIN }, '2026-12-29': { a: 126 * MIN + 20_000 } });
+  assert.deepEqual(log.runs.map((run) => run[2]), ['a', 'a']);
+  moveTime(log, ['2026-12-29'], 'a', 'a');
+  assert.equal(dayTotal(log, '2026-12-29'), 126 * MIN + 20_000);
 });

@@ -766,6 +766,48 @@ body {
   text-align: center;
   text-align-last: center;
 }
+/* Time to move, and where to */
+.move-day {
+  position: relative;
+  display: block;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.move-day select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: 500 17px var(--font-ui);
+}
+.move-day svg {
+  position: absolute;
+  right: 16px;
+  top: 15px;
+  height: 18px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.move-card [hidden] {
+  display: none;
+}
+.move-to svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.anchors.move-to span {
+  font-size: 16px;
+}
+.move-card .start-btn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .graph-page :focus-visible,
 .hold-menu:focus-visible {
   outline: 2px solid var(--accent);

@@ -22,11 +22,11 @@ import {
 
 const LEAVE_MS = 200; // how long a menu or card takes to fade out (styles.css)
 
-const CHEVRONS =
+export const CHEVRONS =
   '<svg viewBox="0 0 11 18" aria-hidden="true"><path d="M1.5 6.5l4-4 4 4M1.5 11.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>';
 const TICK =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>';
-const PLUS =
+export const PLUS =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></svg>';
 const DOTS =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" /></svg>';
