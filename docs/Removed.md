@@ -2,6 +2,14 @@
 
 What was taken out of StandBy, so that it can be found and brought back. No code is kept here: the pull requests show each line, and the commit named in each entry is the last one with the feature. Add an entry, newest first, in the pull request that removes something. Looks removed earlier (Night, Retro, Glass and Liquid) are under "Look" in `PROGRESS.md`, and the counter's goal is in its Changelog at `v1.6.0`.
 
+## Goals and the goal calendar
+
+- **What it was.** A goal was a name and an amount of time a day. Under the timer, a calendar showed one goal at a time: a day was grey with no time, in one of three dark yellows on the way, and bright yellow once the goal was reached. A bullseye counted the days that reached it ("3 of 14"), and the month's name opened a year of small months.
+- **How it worked.** `goal-log.js` kept each goal's amount with the date it counted from (`amountOn`) and turned a day into a shade (`shadeOn`). `goals.js` drew the menu and the card with the amount. `calendar.js` drew the month and the year, with `wave` fading the days that changed color.
+- **Why it went.** The owner wants to see where time went without having to meet anything: "let's remove the goals", "I want to just have fun". Activities and a graph took their place. The amounts are still on the phone in `standby_log_v1`, which is no longer changed.
+- **Built in.** #44 (v1.13.0, goals) and #45 (v1.14.0, the calendar).
+- **Removed in.** #46 (v1.15.0). Last version with it: v1.14.0, commit `fbc67aa`.
+
 ## Tapping `Today` twice to reset the day
 
 - **What it was.** A first tap on `Today` asked "Tap again to reset", and a second within four seconds set the day's total to 0.
