@@ -36,6 +36,7 @@ const SAVED_KEY = 'standby_last_backup_v1'; // the day a backup was last saved
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const PICK_MS = 10_000; // how long a day stays picked
+const LINE_UP_MS = 780; // the days leave the calendar and stand in a row (styles.css)
 const SLIP_PX = 8; // a finger that moves further is dragging, not tapping or holding
 const LEFT = 32; // room for the hours beside the graph
 const RIGHT = 8;
@@ -58,6 +59,7 @@ const el = {
   time: $('graph-time'),
   list: $('graph-list'),
   picture: $('graph-picture'),
+  field: $('tiles').parentElement,
   tiles: $('tiles'),
   weekdays: $('weekdays'),
 };
@@ -72,6 +74,7 @@ let picked = null; // a day of the month, or a month of the year, from 0
 let pickTimeoutId = null;
 let isOpen = false;
 let whenClosed = () => {};
+let lineUpId = null; // set while the tiles are on their way between the calendar and the graph
 
 function readView() {
   try {
@@ -268,7 +271,8 @@ function titleText() {
   return isYear ? monthName(picked) : `${picked + 1} ${monthName(month)}`;
 }
 
-function drawCalendar({ dates, last }) {
+/** `lineUpAs`: a kind of graph, for the tiles to stand where its days do. */
+function drawCalendar({ dates, last }, lineUpAs = null) {
   const log = getLog();
   const hasToday = dates.includes(getLocalDateKey());
   const items = isYear
@@ -296,7 +300,53 @@ function drawCalendar({ dates, last }) {
     lead: isYear ? 0 : (new Date(year, month, 1).getDay() + 6) % 7, // weeks start on a Monday
     least: isYear ? 20 * HOUR : 4 * HOUR, // a first short timer doesn't fill the whole tile
     alone,
+    lineUp: lineUpAs && {
+      x: (i) => columnX(i, items.length, lineUpAs),
+      top: TOP,
+      height: el.picture.clientHeight - TOP - FOOT,
+    },
   });
+}
+
+/** The days leave the calendar, line up and become the graph, or the other way round. */
+function showKind(next) {
+  const before = kind;
+  const isUnderWay = lineUpId !== null;
+  stopLiningUp();
+  kind = next;
+  clearTimeout(pickTimeoutId);
+  picked = null;
+  saveView();
+  const toCalendar = next === 'calendar';
+  if (reducedMotion.matches || (!toCalendar && before !== 'calendar')) {
+    drawGraph(true);
+    return;
+  }
+  lineUpId = window.setTimeout(() => {
+    stopLiningUp();
+    if (toCalendar) return;
+    drawGraph(true);
+    el.tiles.hidden = false; // the row fades while the lines are drawn over it
+    el.tiles.animate([{ opacity: 1 }, { opacity: 0 }], 260).finished.then(() => {
+      el.tiles.hidden = kind !== 'calendar' && !lineUpId;
+    });
+  }, LINE_UP_MS);
+  el.field.classList.add('is-lining-up'); // only the tiles show
+  if (toCalendar && !isUnderWay) {
+    el.tiles.hidden = false;
+    drawCalendar(readPeriod(), before);
+  }
+  void el.tiles.offsetWidth; // they start from where they stand
+  el.tiles.classList.add('is-moving');
+  drawGraph();
+  if (!toCalendar) drawCalendar(readPeriod(), next);
+}
+
+function stopLiningUp() {
+  clearTimeout(lineUpId);
+  lineUpId = null;
+  el.field.classList.remove('is-lining-up');
+  el.tiles.classList.remove('is-moving');
 }
 
 /** `play`: draw the lines from left to right. */
@@ -342,7 +392,7 @@ export function drawGraph(play = false) {
     .join('');
 
   const isCalendar = kind === 'calendar';
-  el.tiles.hidden = !isCalendar;
+  el.tiles.hidden = !isCalendar && !lineUpId;
   el.weekdays.classList.toggle('is-away', !isCalendar || isYear);
   if (isCalendar) {
     el.picture.innerHTML = '';
@@ -386,6 +436,7 @@ function showDay(date) {
 }
 
 function showMonth(position) {
+  stopLiningUp();
   clearTimeout(pickTimeoutId);
   picked = null;
   month = position;
@@ -568,19 +619,20 @@ export function showGraph(show, smooth = true) {
 }
 
 function move(step) {
+  stopLiningUp();
   const to = new Date(isYear ? year + step : year, isYear ? month : month + step, 1);
   year = to.getFullYear();
   month = to.getMonth();
   drawGraph(true);
 }
 
-const innerWidthOf = () => el.picture.clientWidth - LEFT - (kind === 'totals' ? NAMES : RIGHT);
+const innerWidthOf = (as = kind) => el.picture.clientWidth - LEFT - (as === 'totals' ? NAMES : RIGHT);
 
 /** Where on the graph a day of `count`, or a month of the year, stands. */
-function columnX(position, count) {
+function columnX(position, count, as = kind) {
   // A running total stands at the end of its day, a day by itself on its date
-  const part = isYear ? (position + 0.5) / count : kind === 'totals' ? (position + 1) / count : position / (count - 1);
-  return LEFT + part * innerWidthOf();
+  const part = isYear ? (position + 0.5) / count : as === 'totals' ? (position + 1) / count : position / (count - 1);
+  return LEFT + part * innerWidthOf(as);
 }
 
 /** The day, or the month of the year, under a touch; never one that hasn't come yet. */
@@ -690,6 +742,7 @@ export function startGraph(onClose) {
       pick(null);
       return;
     }
+    stopLiningUp();
     isYear = !isYear;
     drawGraph(true);
   });
@@ -699,12 +752,7 @@ export function startGraph(onClose) {
   });
   el.kind.addEventListener('click', ({ target }) => {
     const chosen = target.closest('button')?.dataset.kind;
-    if (!chosen || chosen === kind) return;
-    kind = chosen;
-    clearTimeout(pickTimeoutId);
-    picked = null;
-    saveView();
-    drawGraph(true);
+    if (chosen && chosen !== kind) showKind(chosen);
   });
   el.tiles.addEventListener('click', (event) => {
     const tile = event.target.closest('.tile');
