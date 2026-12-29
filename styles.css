@@ -434,9 +434,9 @@ body {
   -webkit-appearance: none;
   border: none;
   background: none;
-  height: 44px;
+  min-height: 44px;
   color: var(--text-muted);
-  font: 400 16px var(--font-ui);
+  font: 400 16px/1.35 var(--font-ui);
   cursor: pointer;
 }
 .activity-btn:focus-visible,

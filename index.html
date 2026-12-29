@@ -29,7 +29,7 @@
       <div class="setup-inner">
         <button id="activity-btn" type="button" class="activity-btn" aria-haspopup="menu" aria-expanded="false"></button>
 
-        <div id="timer-setup-panel" class="picker-row" role="group" aria-label="Timer Duration">
+        <div id="timer-setup-panel" class="picker-row" role="group" aria-label="Timer duration">
           <label class="picker-col">
             <select id="select-hours" aria-label="Hours"></select>
             <span class="picker-unit">hr</span>
@@ -60,13 +60,13 @@
     <section id="graph" class="graph-page" aria-label="Time spent">
       <div class="graph-side">
         <div class="graph-top">
-          <button id="graph-back" type="button" class="graph-icon-btn" aria-label="Before">
+          <button id="graph-back" type="button" class="graph-icon-btn" aria-label="Previous month">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </button>
           <button id="graph-title" type="button" class="graph-title" aria-expanded="false"></button>
-          <button id="graph-next" type="button" class="graph-icon-btn" aria-label="After" hidden>
+          <button id="graph-next" type="button" class="graph-icon-btn" aria-label="Next month" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
@@ -101,7 +101,7 @@
   <!-- =========================================================
        FULL-SCREEN STANDBY VIEW (Timer)
        ========================================================= -->
-  <section id="standby-view" class="standby-view hidden" aria-label="StandBy Display">
+  <section id="standby-view" class="standby-view hidden" aria-label="Running timer">
     <div class="standby-layer layer-dark" aria-hidden="true">
       <div id="base-stage" class="timer-stage">
         <div class="timer-controls">
@@ -139,7 +139,7 @@
       <div class="timer-stage">
         <div class="timer-controls">
           <button id="pause-btn" type="button" class="circle-hit" aria-label="Pause"></button>
-          <button id="cancel-btn" type="button" class="circle-hit" aria-label="Cancel and go back"></button>
+          <button id="cancel-btn" type="button" class="circle-hit" aria-label="End timer"></button>
         </div>
         <div class="timer-readout">
           <!-- As tall as the readout below it, so that the button lies on the activity's name -->
