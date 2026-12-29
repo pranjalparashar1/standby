@@ -1,5 +1,5 @@
 /**
- * The main screen: a month or a year of time, as a calendar (calendar.js) or as a graph with a
+ * The page under the timer: a month or a year of time, as a calendar (calendar.js) or as a graph with a
  * line for each activity or anchor. The graph shows each day by itself, where a line breaks on a day
  * without any time, or running totals. Drag along it to read a day.
  */
@@ -47,7 +47,8 @@ const FOOT = 20; // room for the dates
 
 const $ = (id) => document.getElementById(id);
 const el = {
-  page: $('setup-view'),
+  scroller: $('setup-view'),
+  page: $('graph'),
   back: $('graph-back'),
   title: $('graph-title'),
   next: $('graph-next'),
@@ -71,7 +72,9 @@ let { byAnchor, kind } = readView();
 let alone = null; // the activity or anchor shown by itself
 let picked = null; // a day of the month, or a month of the year, from 0
 let pickTimeoutId = null;
-let drawnOn = null; // the day it was when the screen was last drawn
+let isOpen = false;
+let drawnOn = null; // the day it was when the page was last drawn
+let whenClosed = () => {};
 let lineUpId = null; // set while the tiles are on their way between the calendar and the graph
 
 function readView() {
@@ -612,22 +615,14 @@ async function restoreBackup(file) {
 // OPENING, CLOSING AND TOUCHES
 // =========================================================
 
-/** Whether something other than the month as it opens is on screen, or on its way. */
-export function isBrowsing() {
-  const now = new Date();
-  return picked !== null || alone !== null || isYear || lineUpId !== null || year !== now.getFullYear() || month !== now.getMonth();
-}
+export const isGraphOpen = () => isOpen;
 
-/** Puts today on screen, on the calendar. */
-export function showToday() {
-  stopLiningUp();
-  clearTimeout(pickTimeoutId);
-  showThisMonth();
-  kind = 'calendar';
-  drawGraph();
+export function showGraph(show, smooth = true) {
+  el.scroller.scrollTo({
+    top: show ? el.scroller.clientHeight : 0,
+    behavior: smooth && !reducedMotion.matches ? 'smooth' : 'instant',
+  });
 }
-
-export const placeOfToday = () => placeOf(getLocalDateKey());
 
 function move(step) {
   stopLiningUp();
@@ -704,7 +699,32 @@ function openRow(event) {
   });
 }
 
-export function startGraph() {  new ResizeObserver(() => drawGraph()).observe(el.picture);
+/** `onClose` runs whenever the timer's page is back. */
+export function startGraph(onClose) {
+  whenClosed = onClose;
+  showThisMonth();
+
+  // The swipe itself is the browser's own scrolling; this only notes which page it came to
+  el.scroller.addEventListener(
+    'scroll',
+    () => {
+      const now = el.scroller.scrollTop > el.scroller.clientHeight / 2;
+      if (now !== isOpen) {
+        isOpen = now;
+        clearTimeout(pickTimeoutId);
+        picked = null;
+        drawGraph(isOpen);
+      }
+      if (!isOpen && el.scroller.scrollTop < 1) {
+        showThisMonth();
+        drawGraph();
+        whenClosed();
+      }
+    },
+    { passive: true }
+  );
+  window.addEventListener('resize', () => showGraph(isOpen, false));
+  new ResizeObserver(() => drawGraph()).observe(el.picture);
 
   const restoreInput = $('restore-input');
   el.more.addEventListener('click', (event) => {
@@ -720,6 +740,7 @@ export function startGraph() {  new ResizeObserver(() => drawGraph()).observe(el
     if (file) restoreBackup(file).finally(() => (restoreInput.value = ''));
   });
   el.open.addEventListener('click', () => (isYear ? showMonth(picked) : showDay(readPeriod().dates[picked])));
+  $('graph-close').addEventListener('click', () => showGraph(false));
   el.back.addEventListener('click', () => move(-1));
   el.next.addEventListener('click', () => move(1));
   el.title.addEventListener('click', () => {

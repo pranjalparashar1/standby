@@ -42,22 +42,10 @@ export function largeTime(ms) {
   return (hours ? `${hours}<small>h</small>` : '') + (minutes % 60 || !hours ? `${minutes % 60}<small>m</small>` : '');
 }
 
-/**
- * Grows a full-screen `element` out of the rectangle `from`, or puts it back there. What is in `fading`
- * only shows at full size. `whenDone` hides or removes what isn't needed any more.
- */
-export function zoom(element, from, isOpening, fading, whenDone = () => {}) {
-  const fill = isOpening ? 'none' : 'forwards'; // small until whenDone has hidden it
-  const animations = [];
-  const run = (one, frames, options) => animations.push(one.animate(frames, { fill, ...options }));
-  const finish = () => {
-    whenDone();
-    animations.forEach((animation) => animation.cancel());
-  };
+/** Grows a full-screen `element` out of the rectangle `from`, or puts it back there. What is in `fading` only shows at full size. */
+export function zoom(element, from, isOpening, fading) {
   if (reducedMotion.matches) {
-    run(element, [{ opacity: isOpening ? 0 : 1 }, { opacity: isOpening ? 1 : 0 }], { duration: 160 });
-    animations[0].finished.then(finish);
-    return;
+    return element.animate([{ opacity: isOpening ? 0 : 1 }, { opacity: isOpening ? 1 : 0 }], { duration: 160, fill: isOpening ? 'none' : 'forwards' }).finished;
   }
   const small = {
     transform: `translate(${from.left}px, ${from.top}px) scale(${from.width / element.offsetWidth}, ${from.height / element.offsetHeight})`,
@@ -65,13 +53,13 @@ export function zoom(element, from, isOpening, fading, whenDone = () => {}) {
   const frames = isOpening
     ? [{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }]
     : [{ opacity: 1 }, { opacity: 0, offset: 0.3 }, { opacity: 0 }];
-  for (const one of element.querySelectorAll(fading)) run(one, frames, { duration: ZOOM_MS });
+  for (const one of element.querySelectorAll(fading)) one.animate(frames, { duration: ZOOM_MS, fill: isOpening ? 'none' : 'forwards' });
   element.style.transformOrigin = '0 0';
-  run(element, isOpening ? [small, { transform: 'none' }] : [{ transform: 'none' }, small], {
+  return element.animate(isOpening ? [small, { transform: 'none' }] : [{ transform: 'none' }, small], {
     duration: ZOOM_MS,
     easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
-  });
-  animations.at(-1).finished.then(finish);
+    fill: isOpening ? 'none' : 'forwards',
+  }).finished;
 }
 
 export const isDayOpen = () => day !== null;
@@ -112,7 +100,7 @@ function closeDay() {
   page.inert = false;
   element.inert = true;
   whenClosed();
-  zoom(element, placeOf(), false, '.day-head, .band span, .band em, .grip, .day-empty', () => element.remove());
+  zoom(element, placeOf(), false, '.day-head, .band span, .band em, .grip, .day-empty').then(() => element.remove());
 }
 
 /** Draws the open day again, after the log or the screen changed. */

@@ -2,7 +2,7 @@
  * The activities on screen: the button with the activity's name, its menu and the card that makes or
  * changes an activity. Also keeps the log (activity-log.js) and saves it.
  */
-import { DAILY_KEY } from './timer-core.js';
+import { DAILY_KEY, getLocalDateKey } from './timer-core.js';
 import {
   ANCHORS,
   GOALS_KEY,
@@ -12,6 +12,7 @@ import {
   activityColor,
   addTime,
   anchorColor,
+  dayTotal,
   deleteActivity,
   findActivity,
   logFromDaily,
@@ -115,6 +116,7 @@ export const currentActivity = () => findActivity(log, log.on);
 export const activityName = (id) => findActivity(log, id)?.name ?? null;
 /** The color of an activity, or null without one. */
 export const colorOf = (id) => (findActivity(log, id) ? activityColor(log, id) : null);
+export const todayTotalMs = () => dayTotal(log, getLocalDateKey());
 export const logTime = (id, ms, endedAtMs) => changeLog((l) => addTime(l, id, ms, endedAtMs));
 /** What the next timer counts for. */
 export const useActivity = (id) => changeLog((l) => (l.on = id));
@@ -124,8 +126,7 @@ export const isUndoOffered = () => undoOffered !== null;
 export function renderActivities() {
   const activity = currentActivity();
   const words = activity ? activity.name : log.activities.length ? 'No activity' : 'New activity';
-  const dot = `<i${activity ? '' : ' class="is-loose"'} style="background-color:${activityColor(log, log.on)}"></i>`;
-  button.innerHTML = log.activities.length ? `${dot}<span>${escapeHtml(words)}</span>${CHEVRONS}` : `${PLUS}<span>${words}</span>`;
+  button.innerHTML = `<span>${escapeHtml(words)}</span>${log.activities.length ? CHEVRONS : PLUS}`;
   whenChanged();
 }
 

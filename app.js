@@ -12,8 +12,6 @@ import {
 } from './timer-core.js';
 import {
   activityName,
-  cardHead,
-  closeOverlay,
   colorOf,
   currentActivity,
   isOverlayOpen,
@@ -21,15 +19,13 @@ import {
   logTime,
   nudge,
   openActivityMenu,
-  openOverlay,
-  optionsHtml,
-  range,
   renderActivities,
   startActivities,
+  todayTotalMs,
   useActivity,
 } from './activities.js';
-import { drawDay, isDayOpen, zoom } from './day.js';
-import { drawGraph, isBrowsing, placeOfToday, showToday, startGraph } from './graph.js';
+import { drawDay, isDayOpen } from './day.js';
+import { drawGraph, isGraphOpen, showGraph, startGraph } from './graph.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
 const STANDBY_YELLOW = '#ffbe00'; // --fill-bg
@@ -47,7 +43,7 @@ let lastDigitsText = '';
 let lastLabelText = '';
 let lastButtonMode = '';
 let lastColors = '';
-let isChoosingLength = false;
+let pickersInUse = false;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -60,9 +56,12 @@ document
 
 const el = {
   setupView: document.getElementById('setup-view'),
-  selectLength: document.getElementById('select-length'),
-  lengthText: document.getElementById('length-text'),
+  timerSetupPanel: document.getElementById('timer-setup-panel'),
+  selectHours: document.getElementById('select-hours'),
+  selectMinutes: document.getElementById('select-minutes'),
+  selectSeconds: document.getElementById('select-seconds'),
   startBtn: document.getElementById('start-btn'),
+  dailySummary: document.getElementById('daily-summary'),
 
   // Full-screen StandBy (Timer)
   standbyView: document.getElementById('standby-view'),
@@ -127,7 +126,7 @@ function recordElapsed(nowMs = Date.now()) {
 }
 
 function renderTime() {
-  el.startBtn.style.background = colorOf(currentActivity()?.id) ?? STANDBY_YELLOW;
+  el.dailySummary.textContent = `Today · ${formatCumulative(todayTotalMs())}`;
   drawGraph();
   drawDay();
   // The activity on a paused or finished timer may have been changed or deleted; a running one ticks
@@ -201,26 +200,14 @@ function exitFullscreen() {
   }
 }
 
-// With `isMoving`, the timer grows out of today on the calendar, or shrinks back into it. Both
-// screens show until that is done.
-function syncView(isMoving = false) {
-  const isTimer = getActiveScreen() === 'timer';
-  const settle = () => {
-    if ((getActiveScreen() === 'timer') !== isTimer) return; // changed again on the way
-    el.setupView.classList.toggle('hidden', isTimer);
-    el.standbyView.classList.toggle('hidden', !isTimer);
-    if (!isTimer) reloadIfSafe();
-  };
-  el.setupView.inert = isTimer;
-  el.standbyView.inert = !isTimer;
-  if (!isMoving) {
-    settle();
-    return;
+function syncView() {
+  const screen = getActiveScreen();
+  el.setupView.classList.toggle('hidden', screen !== 'main');
+  el.standbyView.classList.toggle('hidden', screen !== 'timer');
+
+  if (screen === 'main') {
+    reloadIfSafe();
   }
-  el.setupView.classList.remove('hidden');
-  el.standbyView.classList.remove('hidden');
-  showToday();
-  zoom(el.standbyView, placeOfToday(), isTimer, '.timer-stage', settle);
 }
 
 // =========================================================
@@ -229,10 +216,9 @@ function syncView(isMoving = false) {
 
 function startTimer(durationMs, activityId) {
   enterFullscreen();
-  const isNew = getActiveScreen() === 'main'; // not one that starts over
   timerState = { ...createRunningTimer(durationMs), activityId };
   saveTimerState();
-  if (isNew) syncView(true);
+  syncView();
   syncWakeLock();
   refresh();
 }
@@ -279,7 +265,8 @@ function cancelAndExit() {
     loggedMs: 0,
   };
   saveTimerState();
-  syncView(true);
+  pickersInUse = false;
+  syncView();
   syncWakeLock();
   refresh();
 }
@@ -323,13 +310,9 @@ function syncDigitSvgLayout(text, hasHours) {
 // =========================================================
 
 function syncFill() {
-  if (getActiveScreen() !== 'timer') {
-    fillAnimations.forEach((animation) => animation.pause()); // the timer shrinks away as it was
-    return;
-  }
   fillAnimations.forEach((animation) => animation.cancel());
   fillAnimations = [];
-  if (typeof el.fillMask.animate !== 'function') return;
+  if (getActiveScreen() !== 'timer' || typeof el.fillMask.animate !== 'function') return;
 
   const isLandscape = window.matchMedia('(orientation: landscape)').matches;
   const axis = isLandscape ? 'X' : 'Y';
@@ -514,52 +497,24 @@ function pulse(buttonIndex) {
 // SETUP & BOOT
 // =========================================================
 
-// How long the next timer is: the last one's length until another is chosen
-const LENGTHS = [1, 2, 3, 4, ...range(36).map((i) => (i + 1) * 5)].map((minutes) => minutes * 60_000);
-const OTHER = 'other';
+function populateSelects() {
+  const fill = (selectEl, max, defaultVal) => {
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i <= max; i++) {
+      const opt = document.createElement('option');
+      opt.value = String(i);
+      opt.textContent = String(i).padStart(2, '0');
+      if (i === defaultVal) opt.selected = true;
+      frag.appendChild(opt);
+    }
+    selectEl.appendChild(frag);
+  };
 
-function lengthWords(ms) {
-  const seconds = Math.round(ms / 1000) % 60;
-  const minutes = Math.floor(ms / 60_000);
-  return [minutes > 0 && formatCumulative(ms), seconds > 0 && `${seconds}s`].filter(Boolean).join(' ');
-}
-
-function renderLength() {
-  const { durationMs } = timerState;
-  const lengths = LENGTHS.includes(durationMs) ? LENGTHS : [...LENGTHS, durationMs].sort((a, b) => a - b);
-  el.selectLength.innerHTML =
-    `<option value="${OTHER}">Another length…</option>` +
-    lengths.map((ms) => `<option value="${ms}"${ms === durationMs ? ' selected' : ''}>${lengthWords(ms)}</option>`).join('');
-  el.lengthText.textContent = lengthWords(durationMs);
-}
-
-function setLength(ms) {
-  timerState = { ...timerState, durationMs: ms, remainingMs: ms };
-  saveTimerState();
-  renderLength();
-}
-
-/** Any length, to the second. */
-function openLengthCard(event) {
+  // The last timer's length, until another is chosen
   const seconds = Math.round(timerState.durationMs / 1000);
-  const picker = (name, label, unit, count, chosen) =>
-    `<label class="picker-col"><select name="${name}" aria-label="${label}">${optionsHtml(range(count), chosen)}</select><span class="picker-unit">${unit}</span></label>`;
-  const card = document.createElement('form');
-  card.className = 'card day-card';
-  card.setAttribute('aria-label', 'How long');
-  card.innerHTML = `${cardHead('How long')}
-    <div class="picker-row">${picker('h', 'Hours', 'hr', 13, Math.floor(seconds / 3600))}${picker('m', 'Minutes', 'min', 60, Math.floor(seconds / 60) % 60)}${picker('s', 'Seconds', 'sec', 60, seconds % 60)}</div>
-    <button type="submit" class="start-btn">Set</button>`;
-  card.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const { h, m, s } = card.elements;
-    const ms = (Number(h.value) * 3600 + Number(m.value) * 60 + Number(s.value)) * 1000;
-    if (ms > 0) {
-      closeOverlay();
-      setLength(ms);
-    } else nudge(card.querySelector('.picker-row'));
-  });
-  openOverlay(card, { dim: true, event });
+  fill(el.selectHours, 12, Math.floor(seconds / 3600));
+  fill(el.selectMinutes, 59, Math.floor(seconds / 60) % 60);
+  fill(el.selectSeconds, 59, seconds % 60);
 }
 
 function startBurnInShift() {
@@ -580,21 +535,26 @@ function startBurnInShift() {
 }
 
 function bindEvents() {
-  // An update must not reload the app while the phone's list is open
-  ['focus', 'change', 'blur'].forEach((type) => {
-    el.selectLength.addEventListener(type, () => {
-      isChoosingLength = type === 'focus';
+  // A duration being chosen would be lost in an update reload, so note when one is
+  [el.selectHours, el.selectMinutes, el.selectSeconds].forEach((select) => {
+    ['focus', 'change'].forEach((type) => {
+      select.addEventListener(type, () => {
+        pickersInUse = true;
+      });
     });
-  });
-  el.selectLength.addEventListener('change', (event) => {
-    if (el.selectLength.value === OTHER) openLengthCard(event);
-    else setLength(Number(el.selectLength.value));
-    renderLength();
   });
 
   // Timer start
   el.startBtn.addEventListener('click', () => {
-    if (getActiveScreen() === 'main') startTimer(timerState.durationMs, currentActivity()?.id);
+    const h = Number(el.selectHours.value) || 0;
+    const m = Number(el.selectMinutes.value) || 0;
+    const s = Number(el.selectSeconds.value) || 0;
+    const totalMs = (h * 3600 + m * 60 + s) * 1000;
+    if (totalMs > 0) {
+      startTimer(totalMs, currentActivity()?.id);
+    } else {
+      nudge(el.timerSetupPanel);
+    }
   });
 
   // Full-screen StandBy (Timer) controls
@@ -610,6 +570,8 @@ function bindEvents() {
   el.swapBtn.addEventListener('click', (event) =>
     openActivityMenu(el.swapBtn, event, timerState.activityId, swapActivity)
   );
+
+  el.dailySummary.addEventListener('click', () => showGraph(true));
 
   document.addEventListener('visibilitychange', () => {
     syncWakeLock();
@@ -640,9 +602,7 @@ let resumeCheckId = null;
 let reloadPending = false;
 
 function isSafeToReload() {
-  return (
-    getActiveScreen() === 'main' && !isChoosingLength && !isOverlayOpen() && !isUndoOffered() && !isDayOpen() && !isBrowsing()
-  );
+  return getActiveScreen() === 'main' && !pickersInUse && !isOverlayOpen() && !isUndoOffered() && !isDayOpen() && !isGraphOpen();
 }
 
 function reloadIfSafe() {
@@ -685,8 +645,8 @@ function registerServiceWorker() {
   }, UPDATE_CHECK_INTERVAL_MS);
 }
 
-renderLength();
-startGraph();
+populateSelects();
+startGraph(reloadIfSafe);
 startActivities(renderTime);
 if (timerState.status === 'paused') {
   recordElapsed(); // paused in a version that only counted at the end
