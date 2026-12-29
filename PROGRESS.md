@@ -3,7 +3,7 @@
 This file is the shared memory for whoever works on StandBy, whichever assistant that is. Read it from top to bottom before changing anything. GitHub is the source of truth, so check this file against it.
 
 ## Current state
-- **Version**: `v1.18.1`
+- **Version**: `v1.18.2`
 - **Repo**: `https://github.com/pranjalparashar1/standby` (default branch: `main`)
 - **Live URL**: `https://pranjalparashar1.github.io/standby/`, deployed by `.github/workflows/pages.yml` on every push to `main`
 - **Main screen**: the activity's name, how long (hours, minutes, seconds), Start, and `Today · Xm` near the bottom. Nothing else: StandBy is a single timer. The stopwatch, the counter and the icon bar were removed on 2026-12-29 at the owner's word (`docs/Removed.md`); do not bring them back unasked.
@@ -14,7 +14,7 @@ This file is the shared memory for whoever works on StandBy, whichever assistant
 - **Look**: Classic OLED only. Night is archived at tag `v-classic-night`, Retro at `v-all-looks`. Glass and Liquid were tried on the web on 2026-12-26 and taken out the same day; both are complete in commit `7959a89` (`v1.10.0`: `glass.js`, `liquid.js`, `tests/liquid.test.mjs`), for a later native app. Do not bring them back to the web app unasked.
 
 ## Next steps
-1. **Owner:** try `v1.18.1` on the iPhone: the swipe up and down, dragging along the graph, holding a day, holding an activity, and changing the activity while the timer runs. None of these has been on an iPhone yet.
+1. **Owner:** try `v1.18.2` on the iPhone: the swipe up and down, dragging along the graph, holding a day, holding an activity, and changing the activity while the timer runs. None of these has been on an iPhone yet.
 2. **To offer, not decided:** a backup of the log. It is only on the phone. Also, if the phone refuses to save (storage full), StandBy says nothing.
 
 The mockups the owner chose from on 2026-12-29 (Scale's graph and running totals, more of Apple's colors, the timer in the activity's color): https://claude.ai/artifact/AQEY195AiephXc5LkuStAg.
@@ -38,6 +38,7 @@ The mockups the owner chose from on 2026-12-29 (Scale's graph and running totals
 ## Changelog
 Newest first. Entries before `v1.0.1` had no version numbers; together they are `v1.0.0`.
 
+- **2026-12-29 (`v1.18.2`)**: **Lifting the finger after a hold presses nothing.** Holding an activity opens its card under the finger, and in Chromium lifting the finger then pressed whatever lay there: an anchor, Save, or the first of the two taps on Delete, depending on the row. The card has opened that way since `v1.15.0`. Reproduced on six rows and gone on all six. Whether an iPhone did the same is unknown. Tests: 24.
 - **2026-12-29 (`v1.18.1`)**: **A pass over the app's text**, with the owner's better-microcopy guide. On screen: "Save" on a new activity is "Add activity"; "Tap again to delete" now also says "Its time stays, with no activity set."; "Change 19 December" is "Change time on 19 December"; time without an activity is listed as "No activity set", where "No activity" read as time spent doing nothing. For screen readers: the cross is "End timer", not "Cancel and go back", because the time counted is kept; the arrows say "Previous month" or "Next year"; and the switches and the month's name say what a tap does. Everything else was left as it was. Looked at in Chromium at 393×852 and 320×568. Not checked on an iPhone. Tests: 24.
 - **2026-12-29 (`v1.18.0`)**: **The activity can be changed while the timer runs.** The owner: "I can just swap between the sort of things I spend time on". A tap on the name on the running or paused timer opens the menu of activities; the countdown carries on. It was in the mockup the owner approved, but they didn't mention it. Nothing new is drawn on the timer: it is pixel-identical to `v1.17.0` in Chromium with a paused timer at 393×852 and 852×393. The time before and after the change, a new activity made from there, and a timer that ends with the menu open were tested in Chromium with a simulated clock, and the menu also in WebKitGTK. Not checked on an iPhone. Tests: 24.
 - **2026-12-29 (`v1.17.0`)**: **The running timer fills in the activity's color.** The owner: "the activities color is very nice. I like that." The buttons and the label over the fill are darker shades of the same color. Yellow activities, and a timer without one, look as before: pixel-identical to `v1.16.0` in Chromium at 393×852 and 852×393. All 25 colors are bright enough for the black digits (a contrast of at least 4.5 to 1, checked by a test). Looked at in Chromium upright and on its side, and in WebKitGTK. Not checked on an iPhone. Tests: 24.

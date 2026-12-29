@@ -390,6 +390,21 @@ function positionAt(event) {
   return Math.max(0, Math.min(lastPick(period), position));
 }
 
+/** The finger that held is still down. Lifting it must not press what has come up under it. */
+function ignoreRelease() {
+  const ignore = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const stop = (event) => {
+    if (event.type === 'pointerup') window.setTimeout(() => document.removeEventListener('click', ignore, true), 80);
+    else document.removeEventListener('click', ignore, true);
+    ['pointerup', 'pointercancel'].forEach((type) => document.removeEventListener(type, stop, true));
+  };
+  document.addEventListener('click', ignore, true);
+  ['pointerup', 'pointercancel'].forEach((type) => document.addEventListener(type, stop, true));
+}
+
 /** Runs `whenHeld` when a finger rests on `element`. Returns whether the touch now ending was such a hold. */
 function onHold(element, whenHeld) {
   let timeoutId = null;
@@ -399,7 +414,10 @@ function onHold(element, whenHeld) {
     clearTimeout(timeoutId);
     held = false;
     start = event;
-    timeoutId = window.setTimeout(() => (held = whenHeld(event)), HOLD_MS);
+    timeoutId = window.setTimeout(() => {
+      held = whenHeld(event);
+      if (held) ignoreRelease();
+    }, HOLD_MS);
   });
   element.addEventListener('pointermove', (event) => {
     if (start && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > SLIP_PX) clearTimeout(timeoutId);
