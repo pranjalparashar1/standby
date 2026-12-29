@@ -60,24 +60,20 @@
     <section id="graph" class="graph-page" aria-label="Time spent">
       <div class="graph-side">
         <div class="graph-top">
-          <button id="graph-back" type="button" class="graph-icon-btn" aria-label="Previous month">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
-          <button id="graph-title" type="button" class="graph-title" aria-expanded="false"></button>
-          <button id="graph-next" type="button" class="graph-icon-btn" aria-label="Next month" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
-          <button type="button" class="graph-switch" aria-haspopup="menu" aria-expanded="false">
-            <span id="graph-by"></span>
-            <svg viewBox="0 0 11 18" aria-hidden="true">
-              <path d="M1.5 6.5l4-4 4 4M1.5 11.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
-          <button id="graph-more" type="button" class="graph-icon-btn" aria-label="Backup" aria-haspopup="menu" aria-expanded="false">
+          <div class="month-nav">
+            <button id="graph-back" type="button" class="month-btn" aria-label="Previous year" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <button id="graph-title" type="button" class="graph-title" aria-expanded="false"></button>
+            <button id="graph-next" type="button" class="month-btn" aria-label="Next year" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+          <button id="graph-more" type="button" class="graph-icon-btn" aria-label="More" aria-haspopup="menu" aria-expanded="false">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" />
             </svg>
@@ -98,12 +94,16 @@
           <button type="button" data-kind="each">Each day</button>
           <button type="button" data-kind="totals">Running totals</button>
         </div>
-        <div id="weekdays" class="weekdays" aria-hidden="true">
-          <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
-        </div>
-        <div class="graph-field">
+        <!-- The month, the graph and the year share one box, so that opening one never moves the rest -->
+        <div id="cal-body" class="cal-body">
+          <div id="cal-month" class="cal-month">
+            <div id="weekdays" class="weekdays" aria-hidden="true">
+              <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+            </div>
+            <div id="tiles" class="tiles"></div>
+          </div>
           <div id="graph-picture" class="graph-picture"></div>
-          <div id="tiles" class="tiles"></div>
+          <div id="year-grid" class="year-grid" hidden></div>
         </div>
       </div>
     </section>

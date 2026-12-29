@@ -2,6 +2,14 @@
 
 What was taken out of StandBy, so that it can be found and brought back. No code is kept here: the pull requests show each line, and the commit named in each entry is the last one with the feature. Add an entry, newest first, in the pull request that removes something. Looks removed earlier (Night, Retro, Glass and Liquid) are under "Look" in `PROGRESS.md`, and the counter's goal is in its Changelog at `v1.6.0`.
 
+## The month's arrows, the Activities menu in the header and the year as twelve large tiles
+
+- **What it was.** An arrow on each side of the month's name went a month back or on. `Activities` beside it opened a menu to show anchors instead. The year was twelve tiles, three across, each filled with its month's time.
+- **How it worked.** `move` and `openChoice` in `graph.js`; `drawTiles` in `calendar.js` drew both the days and the months.
+- **Why it went.** The owner asked for Scale's calendar: "The issue is the navigation style of it", "very convoluted". Months are reached through the year, as in Scale, and Activities and Anchors are in the menu behind the three dots.
+- **Built in.** #45 (v1.14.0, the arrows), #57 (v1.20.1, the menu) and #62 (v1.22.0, the year's tiles).
+- **Removed in.** The pull request of v1.29.0. Last version with it: v1.28.2.
+
 ## The month as the first screen, with the timer growing out of today
 
 - **What it was.** StandBy opened on the calendar. A bar under it had the activity with its color, how long (the phone's own list, 1 minute to 3 hours, and "Another length…"), and Start in the activity's color. Start made the timer grow out of today's tile, and the cross shrank it back into today.
