@@ -142,6 +142,12 @@
           <button id="cancel-btn" type="button" class="circle-hit" aria-label="Cancel and go back"></button>
         </div>
         <div class="timer-readout">
+          <!-- As tall as the readout below it, so that the button lies on the activity's name -->
+          <div class="timer-label swap-spot">
+            <span class="js-timer-label" aria-hidden="true">Timer</span>
+            <button id="swap-btn" type="button" aria-label="Change activity" aria-haspopup="menu" aria-expanded="false"></button>
+          </div>
+          <svg class="timer-digits-svg js-digits-svg is-spacer" viewBox="0 0 470 164" aria-hidden="true"></svg>
           <span id="sr-readout" class="sr-only">25:00</span>
         </div>
       </div>

@@ -942,6 +942,30 @@ body {
   color: var(--fill-label);
 }
 
+/* The activity's name can be tapped: a copy of its line without ink, with a larger button on it */
+.swap-spot {
+  position: relative;
+  overflow: visible;
+  color: transparent;
+}
+.swap-spot button {
+  appearance: none;
+  -webkit-appearance: none;
+  position: absolute;
+  inset: -12px -20px;
+  border: none;
+  border-radius: 16px;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.swap-spot button:active {
+  background: rgba(127, 127, 127, 0.18);
+}
+.is-spacer {
+  visibility: hidden;
+}
+
 .timer-digits-svg {
   display: block;
   width: min(100%, 440px);

@@ -17,9 +17,11 @@ import {
   isOverlayOpen,
   logTime,
   nudge,
+  openActivityMenu,
   renderActivities,
   startActivities,
   todayTotalMs,
+  useActivity,
 } from './activities.js';
 import { drawGraph, isGraphOpen, showGraph, startGraph } from './graph.js';
 
@@ -65,6 +67,7 @@ const el = {
   fillInner: document.getElementById('fill-inner'),
   pauseBtn: document.getElementById('pause-btn'),
   cancelBtn: document.getElementById('cancel-btn'),
+  swapBtn: document.getElementById('swap-btn'),
   srReadout: document.getElementById('sr-readout'),
   pauseIcons: Array.from(document.querySelectorAll('.js-pause-icon')),
   timerLabels: Array.from(document.querySelectorAll('.js-timer-label')),
@@ -231,6 +234,15 @@ function togglePauseOrReplay() {
   }
   saveTimerState();
   syncWakeLock();
+  refresh();
+}
+
+// What has been counted stays with the activity it was for; the rest goes to the new one
+function swapActivity(activityId) {
+  recordElapsed();
+  timerState = { ...timerState, activityId };
+  saveTimerState();
+  useActivity(activityId);
   refresh();
 }
 
@@ -430,6 +442,7 @@ function render(nowMs) {
   }
 
   el.standbyView.classList.toggle('is-finished', isFinished);
+  el.swapBtn.hidden = isFinished;
 }
 
 // =========================================================
@@ -531,6 +544,10 @@ function bindEvents() {
     pulse(1);
     cancelAndExit();
   });
+
+  el.swapBtn.addEventListener('click', (event) =>
+    openActivityMenu(el.swapBtn, event, timerState.activityId, swapActivity)
+  );
 
   el.dailySummary.addEventListener('click', () => showGraph(true));
 
