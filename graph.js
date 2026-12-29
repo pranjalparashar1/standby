@@ -1,9 +1,9 @@
 /**
  * The graph under the timer: a month or a year of time, with a line for each activity or anchor.
- * A line breaks on a day without any time. Drag along it to read a day, hold a day to correct it.
+ * Each day by itself, where a line breaks on a day without any time, or as running totals. Drag along it to read a day, hold a day to correct it.
  */
 import { formatCumulative, getLocalDateKey } from './timer-core.js';
-import { NONE, runsOf, seriesOf, setTime, timeOn } from './activity-log.js';
+import { NONE, runsOf, seriesOf, setTime, spread, timeOn } from './activity-log.js';
 import {
   changeLog,
   closeOverlay,
@@ -16,13 +16,16 @@ import {
   range,
 } from './activities.js';
 
+const VIEW_KEY = 'standby_graph_v1';
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const PICK_MS = 10_000; // how long a day stays picked
 const HOLD_MS = 420;
 const SLIP_PX = 8; // a finger that moves further is dragging, not tapping or holding
-const LEFT = 30; // room for the hours beside the graph
+const LEFT = 32; // room for the hours beside the graph
 const RIGHT = 8;
+const NAMES = 74; // room for the names beside the running totals
+const NAME_PX = 15; // from one name to the next
 const TOP = 26; // room for the picked day's name
 const FOOT = 20; // room for the dates
 
@@ -34,6 +37,7 @@ const el = {
   title: $('graph-title'),
   next: $('graph-next'),
   by: $('graph-by'),
+  kind: $('graph-kind'),
   time: $('graph-time'),
   list: $('graph-list'),
   picture: $('graph-picture'),
@@ -43,12 +47,29 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let year = 0;
 let month = 0;
 let isYear = false;
-let byAnchor = false;
+let { byAnchor, totals } = readView(); // totals: running totals in place of each day
 let alone = null; // the activity or anchor shown by itself
 let picked = null; // a day of the month, or a month of the year, from 0
 let pickTimeoutId = null;
 let isOpen = false;
 let whenClosed = () => {};
+
+function readView() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(VIEW_KEY));
+    return { byAnchor: saved?.byAnchor === true, totals: saved?.totals === true };
+  } catch {
+    return { byAnchor: false, totals: false };
+  }
+}
+
+function saveView() {
+  try {
+    localStorage.setItem(VIEW_KEY, JSON.stringify({ byAnchor, totals }));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
 const monthName = (m, style = 'long') => new Date(2026, m, 1).toLocaleDateString('en-GB', { month: style });
@@ -76,12 +97,12 @@ function readPeriod() {
   return { dates, last: dates.filter((date) => date <= today).length - 1, ...seriesOf(getLog(), dates, byAnchor) };
 }
 
-/** First and last position of what is picked; everything on screen if nothing is. */
-function pickedSpan({ dates }) {
-  if (picked === null) return [0, dates.length - 1];
-  if (!isYear) return [picked, picked];
-  const first = sum(range(picked).map((m) => daysIn(year, m)));
-  return [first, first + daysIn(year, picked) - 1];
+/** First and last day of a position that can be picked; everything on screen for null. */
+function spanOf({ dates }, position) {
+  if (position === null) return [0, dates.length - 1];
+  if (!isYear) return [position, position];
+  const first = sum(range(position).map((m) => daysIn(year, m)));
+  return [first, first + daysIn(year, position) - 1];
 }
 
 const lastPick = (period) => (isYear ? Number(period.dates[period.last].slice(5, 7)) - 1 : period.last);
@@ -91,7 +112,7 @@ const lastPick = (period) => (isYear ? Number(period.dates[period.last].slice(5,
 // =========================================================
 
 // Hours between the lines across, so that there are four at most
-const stepFor = (hours) => [0.25, 0.5, 1, 2, 5, 10, 20, 50, 100].find((step) => hours / step <= 4) ?? 200;
+const stepFor = (hours) => [0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200].find((step) => hours / step <= 4) ?? 500;
 const hoursText = (hours) => (hours === 0 ? '0' : hours < 1 ? `${hours * 60}m` : `${hours}h`);
 const px = (n) => n.toFixed(1);
 
@@ -101,7 +122,7 @@ function lineSvg(points, base, color, gradientId, isAlone) {
   const parts = runsOf(points.map((p) => p.ms)).map(([from, to]) => {
     const run = points.slice(from, to + 1);
     if (run.length === 1) return `<circle cx="${px(run[0].x)}" cy="${px(run[0].y)}" r="${width + 1.2}" fill="${color}" />`;
-    const path = run.map(({ x, y }, i) => `${i ? 'L' : 'M'}${px(x)} ${px(y)}`).join('');
+    const path = pathOf(run);
     const under = gradientId
       ? `<path d="${path}L${px(run.at(-1).x)} ${base}L${px(run[0].x)} ${base}Z" fill="url(#${gradientId})" />`
       : '';
@@ -110,57 +131,120 @@ function lineSvg(points, base, color, gradientId, isAlone) {
   return parts.join('');
 }
 
-function graphSvg(period, w, h) {
-  const { dates, last, list } = period;
-  const width = w - LEFT - RIGHT;
-  const base = h - FOOT;
-  const each = isYear ? 7 : 1; // a year's line is drawn by the week, as hours a day
-  const count = Math.ceil(dates.length / each);
-  const x = (i) => LEFT + (i / (count - 1)) * width;
-  const averages = list.map(({ days }) =>
-    range(Math.floor(last / each) + 1).map((i) => {
-      const week = days.slice(i * each, Math.min((i + 1) * each, last + 1));
-      return sum(week) / week.length;
-    })
-  );
-  const max = Math.max(HOUR, ...averages.flat());
-  const y = (ms) => base - (ms / max) * (base - TOP);
-
-  const step = stepFor(max / HOUR);
-  const across = range(Math.floor(max / HOUR / step) + 1, step)
+/** The rules across, with their hours. */
+function rulesSvg(maxHours, y, width) {
+  const step = stepFor(maxHours);
+  return range(Math.floor(maxHours / step) + 1, step)
     .map((t) => `<path class="graph-rule" d="M${LEFT} ${px(y(t * HOUR))}h${width}" /><text x="0" y="${px(y(t * HOUR) + 4)}">${hoursText(t)}</text>`)
     .join('');
+}
+
+/** The dates under the graph. `x` places a day of the month, or a month of the year. */
+function datesSvg(count, x, h) {
+  const marks = isYear ? [0, 3, 6, 9] : [0, 7, 14, 21, 28].filter((d) => d < count);
+  return marks
+    .map((i) => `<text x="${px(x(i))}" y="${h - 3}" text-anchor="${i ? 'middle' : 'start'}">${isYear ? monthName(i, 'short') : i + 1}</text>`)
+    .join('');
+}
+
+/** The white bar on what is picked, with its name on top. */
+function markerSvg(at, base, w) {
+  const words = isYear ? monthName(picked, 'short') : `${picked + 1} ${monthName(month, 'short')}`;
+  const pill = words.length * 6.6 + 16;
+  const middle = Math.max(LEFT + pill / 2, Math.min(w - pill / 2, at));
+  return `<path class="graph-marker" d="M${px(at)} ${TOP - 4}V${base}" /><rect x="${px(middle - pill / 2)}" y="2" width="${px(pill)}" height="18" rx="9" fill="#2a2a2c" /><text class="graph-pill" x="${px(middle)}" y="15" text-anchor="middle">${words}</text>`;
+}
+
+// The cover slides off to the right, so the lines seem to be drawn; under Reduce Motion it is never there
+const coverSvg = (w, base) =>
+  `<rect class="graph-cover" x="${LEFT}" y="${TOP - 6}" width="${w}" height="${base - TOP + 5}" />`;
+
+const faintIf = (isFaint) => (isFaint ? ' opacity="0.13"' : '');
+const pathOf = (points) => points.map(({ x, y }, i) => `${i ? 'L' : 'M'}${px(x)} ${px(y)}`).join('');
+
+/** Each day by itself, or each week of a year: a line that breaks where there is no time. */
+function daysSvg({ dates, last, list }, w, h) {
+  const width = w - LEFT - RIGHT;
+  const base = h - FOOT;
+  const each = isYear ? 7 : 1; // a year's line goes by the week, and the last one takes the days left over
+  const count = Math.floor(dates.length / each);
+  const x = (i) => LEFT + (i / (count - 1)) * width;
+  const reached = Math.min(Math.floor(last / each), count - 1) + 1;
+  const times = list.map(({ days }) =>
+    range(reached).map((i) => sum(days.slice(i * each, i === count - 1 ? dates.length : (i + 1) * each)))
+  );
+  const max = Math.max(HOUR, ...times.flat());
+  const y = (ms) => base - (ms / max) * (base - TOP);
 
   const lines = list
     .map((series, i) => {
       const isAlone = alone === series.id;
-      const points = averages[i].map((ms, day) => ({ ms, x: x(day), y: y(ms) }));
+      const points = times[i].map((ms, day) => ({ ms, x: x(day), y: y(ms) }));
       const gradientId = isAlone || (byAnchor && !alone) ? `under-${i}` : null;
       const gradient = gradientId
         ? `<linearGradient id="${gradientId}" gradientUnits="userSpaceOnUse" x1="0" y1="${TOP}" x2="0" y2="${base}"><stop stop-color="${series.color}" stop-opacity="${isAlone ? 0.34 : 0.18}" /><stop offset="1" stop-color="${series.color}" stop-opacity="0" /></linearGradient>`
         : '';
-      return `<g${alone && !isAlone ? ' opacity="0.13"' : ''}>${gradient}${lineSvg(points, base, series.color, gradientId, isAlone)}</g>`;
+      return `<g${faintIf(alone && !isAlone)}>${gradient}${lineSvg(points, base, series.color, gradientId, isAlone)}</g>`;
     })
     .reverse() // the first in the list lies on top
     .join('');
 
-  const marks = isYear ? [0, 3, 6, 9] : [0, 7, 14, 21, 28].filter((d) => d < dates.length);
   const monthAt = (m) => LEFT + (m / 12) * width;
-  const below = marks
-    .map((i) => `<text x="${px(isYear ? monthAt(i) : x(i))}" y="${h - 3}" text-anchor="${i ? 'middle' : 'start'}">${isYear ? monthName(i, 'short') : i + 1}</text>`)
+  const marker = picked === null ? '' : markerSvg(isYear ? monthAt(picked + 0.5) : x(picked), base, w);
+  return rulesSvg(max / HOUR, y, width) + lines + coverSvg(w, base) + marker + datesSvg(dates.length, isYear ? monthAt : x, h);
+}
+
+/** Running totals: every line climbs by the time of the day and stays level on a day without any. */
+function totalsSvg(period, w, h) {
+  const { dates, last, list } = period;
+  const width = w - LEFT - NAMES;
+  const base = h - FOOT;
+  const x = (d) => LEFT + (d / dates.length) * width; // where day d starts
+  const max = Math.max(HOUR, ...list.map(({ total }) => total));
+  const y = (ms) => base - (ms / max) * (base - TOP);
+  const until = picked === null ? last + 1 : Math.min(last, spanOf(period, picked)[1]) + 1;
+
+  const drawn = list
+    .filter(({ total }) => total > 0)
+    .map((series) => {
+      let climbed = 0;
+      const points = [{ x: x(0), y: base }];
+      for (let d = 0; d <= last; d++) points.push({ x: x(d + 1), y: y((climbed += series.days[d])) });
+      return { series, points, isFaint: alone && alone !== series.id };
+    });
+  const lines = drawn
+    .map(
+      ({ series, points, isFaint }) =>
+        `<path d="${pathOf(points)}" fill="none" stroke="${series.color}" stroke-width="${alone === series.id ? 3.4 : 2.4}" stroke-linejoin="round" stroke-linecap="round"${faintIf(isFaint)} />`
+    )
+    .reverse()
+    .join('');
+  const dots = drawn
+    .map(
+      ({ series, points, isFaint }) =>
+        `<circle cx="${px(points[until].x)}" cy="${px(points[until].y)}" r="5" fill="${series.color}" stroke="#000" stroke-width="2"${faintIf(isFaint)} />`
+    )
+    .reverse()
+    .join('');
+  const heights = spread(drawn.map(({ points }) => points.at(-1).y), NAME_PX, TOP, base);
+  const names = drawn
+    .map(
+      ({ series: { code, name }, isFaint }, i) =>
+        `<text class="graph-name" x="${px(x(last + 1) + 11)}" y="${px(heights[i] + 4)}"${faintIf(isFaint)}>${escapeHtml(code || (name.length > 10 ? `${name.slice(0, 9)}…` : name))}</text>`
+    )
     .join('');
 
-  let marker = '';
-  if (picked !== null) {
-    const at = isYear ? monthAt(picked + 0.5) : x(picked);
-    const words = isYear ? monthName(picked, 'short') : `${picked + 1} ${monthName(month, 'short')}`;
-    const pill = words.length * 6.6 + 16;
-    const middle = Math.max(LEFT + pill / 2, Math.min(w - pill / 2, at));
-    marker = `<path class="graph-marker" d="M${px(at)} ${TOP - 4}V${base}" /><rect x="${px(middle - pill / 2)}" y="2" width="${px(pill)}" height="18" rx="9" fill="#2a2a2c" /><text class="graph-pill" x="${px(middle)}" y="15" text-anchor="middle">${words}</text>`;
+  const marker = picked === null ? '' : markerSvg(x(until), base, w);
+  const dateAt = (i) => x(isYear ? spanOf(period, i)[0] : i);
+  return `${rulesSvg(max / HOUR, y, width)}${marker}${lines}${coverSvg(w, base)}<g class="graph-ends">${dots}${names}</g>${datesSvg(dates.length, dateAt, h)}`;
+}
+
+function titleText() {
+  if (picked === null) return isYear ? year : monthName(month);
+  if (totals && picked > 0) {
+    return isYear ? `Jan to ${monthName(picked, 'short')}` : `1 to ${picked + 1} ${monthName(month, 'short')}`;
   }
-  // The cover slides off to the right, so the lines seem to be drawn; under Reduce Motion it is never there
-  const cover = `<rect class="graph-cover" x="${LEFT}" y="${TOP - 6}" width="${w}" height="${base - TOP + 5}" />`;
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${across}${lines}${cover}${marker}${below}</svg>`;
+  return isYear ? monthName(picked) : `${picked + 1} ${monthName(month)}`;
 }
 
 /** `play`: draw the lines from left to right. */
@@ -168,7 +252,8 @@ export function drawGraph(play = false) {
   const period = readPeriod();
   const { list, all, dates, last } = period;
   if (!list.some(({ id }) => id === alone)) alone = null;
-  const [from, to] = pickedSpan(period);
+  const [first, to] = spanOf(period, picked);
+  const from = totals ? 0 : first; // running totals count from the start, up to what is picked
   const timeOf = (days) => sum(days.slice(from, to + 1));
 
   const minutes = Math.floor(timeOf(list.find(({ id }) => id === alone)?.days ?? all) / MINUTE);
@@ -178,12 +263,12 @@ export function drawGraph(play = false) {
 
   const now = new Date();
   const isLatest = isYear ? year >= now.getFullYear() : dates.at(-1) >= getLocalDateKey(now);
-  el.title.textContent =
-    picked === null ? (isYear ? year : monthName(month)) : isYear ? monthName(picked) : `${picked + 1} ${monthName(month)}`;
+  el.title.textContent = titleText();
   el.title.setAttribute('aria-expanded', String(isYear));
   el.back.classList.toggle('is-away', picked !== null);
   el.next.hidden = picked !== null || isLatest;
   el.by.textContent = byAnchor ? 'Anchors' : 'Activities';
+  el.kind.textContent = totals ? 'Running totals' : isYear ? 'Each week' : 'Each day';
 
   el.list.innerHTML = list
     .map(
@@ -194,7 +279,8 @@ export function drawGraph(play = false) {
 
   const { clientWidth: w, clientHeight: h } = el.picture;
   if (w < 60 || h < 60 || last < 0) return;
-  el.picture.innerHTML = graphSvg(period, w, h);
+  const picture = totals ? totalsSvg(period, w, h) : daysSvg(period, w, h);
+  el.picture.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${picture}</svg>`;
   el.picture.classList.toggle('is-drawing', play && !reducedMotion.matches);
 }
 
@@ -277,8 +363,14 @@ function move(step) {
 /** The day, or the month of the year, under a touch; never one that hasn't come yet. */
 function positionAt(event) {
   const period = readPeriod();
-  const part = (event.clientX - el.picture.getBoundingClientRect().left - LEFT) / (el.picture.clientWidth - LEFT - RIGHT);
-  const position = isYear ? Math.floor(part * 12) : Math.round(part * (period.dates.length - 1));
+  const width = el.picture.clientWidth - LEFT - (totals ? NAMES : RIGHT);
+  const part = (event.clientX - el.picture.getBoundingClientRect().left - LEFT) / width;
+  // A running total stands at the end of its day, a day by itself on its date
+  const position = isYear
+    ? Math.floor(part * 12)
+    : totals
+      ? Math.round(part * period.dates.length) - 1
+      : Math.round(part * (period.dates.length - 1));
   return Math.max(0, Math.min(lastPick(period), position));
 }
 
@@ -344,6 +436,12 @@ export function startGraph(onClose) {
   el.by.parentElement.addEventListener('click', () => {
     byAnchor = !byAnchor;
     alone = null;
+    saveView();
+    drawGraph(true);
+  });
+  el.kind.parentElement.addEventListener('click', () => {
+    totals = !totals;
+    saveView();
     drawGraph(true);
   });
 
