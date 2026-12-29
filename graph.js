@@ -49,6 +49,8 @@ const el = {
   next: $('graph-next'),
   by: $('graph-by'),
   kind: $('graph-kind'),
+  change: $('graph-change'),
+  more: $('graph-more'),
   time: $('graph-time'),
   list: $('graph-list'),
   picture: $('graph-picture'),
@@ -285,6 +287,8 @@ export function drawGraph(play = false) {
   // Once the arrows are in place: a long name on a small phone on its side
   if (el.title.scrollWidth > el.title.clientWidth) el.title.textContent = titleText().replace(monthName(month), monthName(month, 'short'));
   el.kind.textContent = totals ? 'Running totals' : singleName();
+  el.change.hidden = picked === null || !canChange(period, picked);
+  el.more.hidden = !el.change.hidden; // the same place
   // What each button does, for a screen reader; on screen its place and symbol say it
   const unit = isYear ? 'year' : 'month';
   el.back.setAttribute('aria-label', `Previous ${unit}`);
@@ -322,6 +326,10 @@ function pick(position) {
 
 const NONE_NAME = 'No activity set';
 const dayWords = (key, month = 'long') => new Date(`${key}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month });
+
+/** Whether there is anything to correct on a day: an activity, or time without one. */
+const canChange = ({ dates }, position) =>
+  !isYear && (getLog().activities.length > 0 || timeOn(getLog(), NONE, dates[position]) > 0);
 
 function openHoldMenu(position, x, y) {
   const key = readPeriod().dates[position];
@@ -669,12 +677,11 @@ export function startGraph(onClose) {
   window.addEventListener('resize', () => showGraph(isOpen, false));
   new ResizeObserver(() => drawGraph()).observe(el.picture);
 
-  const more = $('graph-more');
   const restoreInput = $('restore-input');
-  more.addEventListener('click', (event) => {
+  el.more.addEventListener('click', (event) => {
     const saved = lastSaved();
     const when = saved ? `<small>${dayWords(saved, 'short')}</small>` : '';
-    openMenu(more, event, menuRow('save', '', 'Save a backup', when) + menuRow('restore', '', 'Restore from backup'), (id) => {
+    openMenu(el.more, event, menuRow('save', '', 'Save a backup', when) + menuRow('restore', '', 'Restore from backup'), (id) => {
       if (id === 'save') saveBackup();
       else restoreInput.click();
     });
@@ -683,6 +690,7 @@ export function startGraph(onClose) {
     const [file] = restoreInput.files;
     if (file) restoreBackup(file).finally(() => (restoreInput.value = ''));
   });
+  el.change.addEventListener('click', (event) => openDayCard(readPeriod().dates[picked], event));
   $('graph-close').addEventListener('click', () => showGraph(false));
   el.back.addEventListener('click', () => move(-1));
   el.next.addEventListener('click', () => move(1));
@@ -712,8 +720,7 @@ export function startGraph(onClose) {
   let dragging = false;
   const graphHeld = onHold(el.picture, (event) => {
     const position = positionAt(event);
-    const log = getLog();
-    if (isYear || dragging || (!log.activities.length && !timeOn(log, NONE, readPeriod().dates[position]))) return false;
+    if (dragging || !canChange(readPeriod(), position)) return false;
     openHoldMenu(position, event.clientX, event.clientY);
     return true;
   });
