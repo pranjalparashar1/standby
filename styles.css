@@ -800,10 +800,13 @@ body {
   overflow: hidden;
   touch-action: pan-y; /* up and down is the page's swipe, sideways reads the graph */
 }
+.tiles {
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 5px;
+}
 .graph-page .tile {
-  position: absolute;
-  left: 0;
-  top: 0;
+  position: relative;
   overflow: hidden;
   border-radius: 9px;
   background: var(--surface);
@@ -811,26 +814,17 @@ body {
   text-align: left;
   transform-origin: 0 0;
 }
-/* The days leave the calendar and stand in a row, where the graph draws its lines */
-.is-moving .tile {
-  transition: transform 620ms cubic-bezier(0.32, 0.72, 0, 1);
-}
-.is-lined {
+.graph-old {
+  position: absolute;
+  inset: 0;
   pointer-events: none;
 }
-.is-lined .tile {
-  background: none !important;
-  box-shadow: none !important;
+/* The days leave the calendar and stand in a row, where the graph draws its lines (lineUp in calendar.js) */
+.is-lining-up .tiles {
+  pointer-events: none;
+}
+.is-lining-up .tile {
   outline: none !important;
-  border-radius: 0;
-}
-/* The dates come back once the tiles are nearly in shape */
-.is-moving .tile b {
-  transition: opacity 200ms 380ms var(--ease-calm);
-}
-.is-lined .tile b {
-  opacity: 0;
-  transition-delay: 0s;
 }
 .is-lining-up .graph-picture {
   visibility: hidden;
@@ -871,14 +865,15 @@ body {
   outline: 2px solid var(--text);
   outline-offset: 1.5px;
 }
+.graph-old text,
+.graph-picture text {
+  fill: var(--text-faint);
+  font: 600 11px var(--font-ui);
+}
 .graph-picture svg {
   position: absolute;
   inset: 0;
   display: block;
-}
-.graph-picture text {
-  fill: var(--text-faint);
-  font: 600 11px var(--font-ui);
 }
 .graph-rule {
   stroke: rgba(255, 255, 255, 0.11);

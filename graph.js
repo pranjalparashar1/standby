@@ -5,7 +5,7 @@
  */
 import { formatCumulative, getLocalDateKey } from './timer-core.js';
 import { buildBackup, readBackup, restoreLog } from './backup.js';
-import { drawTiles } from './calendar.js';
+import { drawTiles, lineUp } from './calendar.js';
 import { isDayOpen, largeTime, openDay } from './day.js';
 import { NONE, NOT_SORTED, activityColor, dayTotal, moveTime, pileOf, runsOf, seriesOf, setTime, spread, timeOn } from './activity-log.js';
 import {
@@ -36,7 +36,7 @@ const SAVED_KEY = 'standby_last_backup_v1'; // the day a backup was last saved
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const PICK_MS = 10_000; // how long a day stays picked
-const LINE_UP_MS = 780; // the days leave the calendar and stand in a row (styles.css)
+const ROW_MS = 160; // the lines fade, and the days stand in their row in place of them
 const SLIP_PX = 8; // a finger that moves further is dragging, not tapping or holding
 const LEFT = 32; // room for the hours beside the graph
 const RIGHT = 8;
@@ -75,7 +75,8 @@ let pickTimeoutId = null;
 let isOpen = false;
 let drawnOn = null; // the day it was when the page was last drawn
 let whenClosed = () => {};
-let lineUpId = null; // set while the tiles are on their way between the calendar and the graph
+let lining = null; // the tiles on their way between the calendar and the graph: { as, toCalendar, animations }
+let leaving = []; // the animations of a row of tiles that is fading
 
 function readView() {
   try {
@@ -272,8 +273,7 @@ function titleText() {
   return isYear ? monthName(picked) : `${picked + 1} ${monthName(month)}`;
 }
 
-/** `lineUpAs`: a kind of graph, for the tiles to stand where its days do. */
-function drawCalendar({ dates, last }, lineUpAs = null) {
+function drawCalendar({ dates, last }) {
   const log = getLog();
   const hasToday = dates.includes(getLocalDateKey());
   const items = isYear
@@ -301,53 +301,81 @@ function drawCalendar({ dates, last }, lineUpAs = null) {
     lead: isYear ? 0 : (new Date(year, month, 1).getDay() + 6) % 7, // weeks start on a Monday
     least: isYear ? 20 * HOUR : 4 * HOUR, // a first short timer doesn't fill the whole tile
     alone,
-    lineUp: lineUpAs && {
-      x: (i) => columnX(i, items.length, lineUpAs),
-      top: TOP,
-      height: el.picture.clientHeight - TOP - FOOT,
-    },
   });
 }
 
-/** The days leave the calendar, line up and become the graph, or the other way round. */
+/** Chooses between the calendar and the graphs. The days leave the calendar, line up and become the graph, or go back. */
 function showKind(next) {
   const before = kind;
-  const isUnderWay = lineUpId !== null;
-  stopLiningUp();
+  const under = lining;
+  const toCalendar = next === 'calendar';
   kind = next;
   clearTimeout(pickTimeoutId);
   picked = null;
   saveView();
-  const toCalendar = next === 'calendar';
-  if (reducedMotion.matches || (!toCalendar && before !== 'calendar')) {
+  if (under && (toCalendar || (under.toCalendar && under.as === next))) {
+    under.toCalendar = toCalendar; // changed again on the way: they turn around where they are
+    under.animations.forEach((animation) => animation.reverse());
+    drawGraph();
+    return;
+  }
+  stopLiningUp();
+  if (under || reducedMotion.matches) {
     drawGraph(true);
     return;
   }
-  lineUpId = window.setTimeout(() => {
-    stopLiningUp();
-    if (toCalendar) return;
+  fadeOldLines();
+  if (!toCalendar && before !== 'calendar') drawGraph(true);
+  else startLiningUp(toCalendar ? before : next, toCalendar);
+}
+
+/** `as`: the kind of graph where the days stand in their row. */
+function startLiningUp(as, toCalendar) {
+  lining = { as, toCalendar, animations: [] };
+  el.field.classList.add('is-lining-up'); // only the tiles show
+  drawGraph();
+  const { left, top, height } = el.picture.getBoundingClientRect();
+  const tiles = [...el.tiles.children];
+  const delay = toCalendar ? ROW_MS : 0;
+  lining.animations = lineUp(tiles, {
+    x: (i) => left + columnX(i, tiles.length, as),
+    top: top + TOP,
+    height: height - TOP - FOOT,
+    toCalendar,
+    delay,
+  });
+  if (toCalendar) lining.animations.push(el.tiles.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ROW_MS, fill: 'backwards' }));
+  lining.animations[0].onfinish = () => {
+    if (lining.toCalendar) {
+      stopLiningUp();
+      return;
+    }
+    const { animations } = lining;
+    lining = null;
+    el.field.classList.remove('is-lining-up');
     drawGraph(true);
     el.tiles.hidden = false; // the row fades while the lines are drawn over it
-    el.tiles.animate([{ opacity: 1 }, { opacity: 0 }], 260).finished.then(() => {
-      el.tiles.hidden = kind !== 'calendar' && !lineUpId;
-    });
-  }, LINE_UP_MS);
-  el.field.classList.add('is-lining-up'); // only the tiles show
-  if (toCalendar && !isUnderWay) {
-    el.tiles.hidden = false;
-    drawCalendar(readPeriod(), before);
-  }
-  void el.tiles.offsetWidth; // they start from where they stand
-  el.tiles.classList.add('is-moving');
-  drawGraph();
-  if (!toCalendar) drawCalendar(readPeriod(), next);
+    const fade = el.tiles.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
+    leaving = [...animations, fade];
+    fade.onfinish = stopLiningUp;
+  };
 }
 
 function stopLiningUp() {
-  clearTimeout(lineUpId);
-  lineUpId = null;
+  [...(lining?.animations ?? []), ...leaving].forEach((animation) => animation.cancel());
+  lining = null;
+  leaving = [];
   el.field.classList.remove('is-lining-up');
-  el.tiles.classList.remove('is-moving');
+  el.tiles.hidden = kind !== 'calendar';
+}
+
+/** What the graph shows now fades, over whatever comes in its place. */
+function fadeOldLines() {
+  const old = el.picture.firstElementChild?.cloneNode(true);
+  if (!old) return;
+  old.classList.add('graph-old');
+  el.field.append(old);
+  old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ROW_MS, fill: 'forwards' }).onfinish = () => old.remove();
 }
 
 /** `play`: draw the lines from left to right. */
@@ -399,11 +427,11 @@ export function drawGraph(play = false) {
     .join('');
 
   const isCalendar = kind === 'calendar';
-  el.tiles.hidden = !isCalendar && !lineUpId;
+  el.tiles.hidden = !isCalendar && !lining;
   el.weekdays.classList.toggle('is-away', !isCalendar || isYear);
+  if (isCalendar || lining) drawCalendar(period);
   if (isCalendar) {
     el.picture.innerHTML = '';
-    drawCalendar(period);
     return;
   }
 
