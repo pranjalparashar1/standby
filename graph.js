@@ -373,6 +373,7 @@ export function drawGraph(play = false) {
   el.next.hidden = picked !== null || dates.at(-1) >= getLocalDateKey();
   // Once the arrows are in place: a long name on a small phone on its side
   if (el.title.scrollWidth > el.title.clientWidth) el.title.textContent = titleText().replace(monthName(month), monthName(month, 'short'));
+  el.kind.dataset.shows = kind;
   for (const button of el.kind.children) button.setAttribute('aria-pressed', String(button.dataset.kind === kind));
   el.kind.children[1].textContent = isYear ? 'Each week' : 'Each day';
   el.open.hidden = picked === null;
