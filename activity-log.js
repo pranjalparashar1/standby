@@ -29,7 +29,7 @@ export const ANCHORS = [
 
 // Each anchor's own color, then lighter and darker ones for more activities under it. All of them
 // are bright enough for the timer's black digits.
-const COLORS = {
+export const COLORS = {
   P1: ['#ffbe00', '#ffe08a', '#a87c00', '#fff1c9', '#d59f00'],
   P2: ['#30d158', '#a3ebb4', '#1c8a37', '#d8f7df', '#68dd83'],
   P3: ['#0a84ff', '#8cc6ff', '#3a78c9', '#cfe6ff', '#5aa9ff'],

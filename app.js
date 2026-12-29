@@ -12,6 +12,7 @@ import {
 } from './timer-core.js';
 import {
   activityName,
+  colorOf,
   currentActivity,
   isOverlayOpen,
   logTime,
@@ -23,6 +24,7 @@ import {
 import { drawGraph, isGraphOpen, showGraph, startGraph } from './graph.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
+const STANDBY_YELLOW = '#ffbe00'; // --fill-bg
 const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer keeps the screen on
 
 let timerState = loadTimerState();
@@ -36,6 +38,7 @@ let lastLayoutKey = '';
 let lastDigitsText = '';
 let lastLabelText = '';
 let lastButtonMode = '';
+let lastColor = null;
 let pickersInUse = false;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -322,6 +325,19 @@ function syncFill() {
   });
 }
 
+// The fill takes the activity's color. StandBy's own yellow keeps the shades picked for it in
+// styles.css, also for a timer without an activity.
+function syncColor(color) {
+  if (color === lastColor) return;
+  lastColor = color;
+  const own = !color || color === STANDBY_YELLOW;
+  const darker = (percent) => (own ? '' : `color-mix(in srgb, ${color}, #000 ${percent}%)`);
+  const { style } = el.standbyView;
+  style.setProperty('--fill-bg', own ? '' : color);
+  style.setProperty('--btn-fill-bg', darker(28));
+  style.setProperty('--fill-label', darker(52));
+}
+
 // =========================================================
 // DIGITS (updated once a second, on the second)
 // =========================================================
@@ -375,6 +391,7 @@ function render(nowMs) {
   const buttonMode = isFinished ? 'replay' : status === 'running' ? 'pause' : 'play';
 
   syncDigitSvgLayout(formatted.text, formatted.hasHours);
+  syncColor(colorOf(timerState.activityId));
 
   if (formatted.text !== lastDigitsText) {
     lastDigitsText = formatted.text;
