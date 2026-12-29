@@ -560,11 +560,36 @@ body {
   width: 22px;
   height: 22px;
 }
-#graph-back {
-  margin-left: -11px; /* the arrow, not its tap area, starts at the margin */
+/* The year's name stands between two round arrows; a month has only its name, which opens the year */
+.month-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-right: auto;
 }
-#graph-back.is-away {
-  visibility: hidden; /* a day is picked, and the title stays where it is */
+.graph-page .month-btn {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text-muted);
+}
+.month-btn::before {
+  content: '';
+  position: absolute;
+  inset: -7px -5px; /* 44 px to tap up and down */
+}
+.month-btn svg {
+  width: 15px;
+  height: 15px;
+}
+.month-btn:disabled {
+  opacity: 0.3;
 }
 #graph-close,
 #graph-more {
@@ -579,18 +604,6 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.graph-page .graph-switch {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 44px;
-  padding: 0 6px;
-  color: var(--text-muted);
-  font: 500 15px var(--font-ui);
-}
-.graph-top .graph-switch {
-  margin-left: auto;
-}
 .graph-page .graph-change {
   height: 44px;
   margin-left: auto;
@@ -598,19 +611,10 @@ body {
   color: var(--accent);
   font: 500 15px var(--font-ui);
 }
-.graph-switch svg {
-  height: 15px;
-}
 
 @media (orientation: landscape) and (max-width: 700px) {
   .graph-page .graph-title {
     font-size: 17px;
-  }
-  .graph-page .graph-switch {
-    font-size: 14px;
-  }
-  #graph-close {
-    width: 30px;
   }
 }
 
@@ -638,6 +642,7 @@ body {
   gap: 0 18px;
   align-content: start;
   max-height: 23vh;
+  min-height: min(23vh, var(--rows, 0) * 36px);
   margin-top: 10px;
   overflow-y: auto; /* at its top, a pull down goes on to the timer's page */
   scrollbar-width: none;
@@ -769,16 +774,34 @@ body {
 .graph-page .graph-kind [aria-pressed='true'] {
   color: var(--text);
 }
+/* The month, the graph and the year share one box */
+.cal-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.cal-body.is-zooming {
+  overflow: clip;
+}
+.cal-month {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cal-body.is-year:not(.is-zooming) .cal-month {
+  visibility: hidden;
+}
 .weekdays {
   flex: none;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 5px;
   height: 26px;
-  padding-bottom: 4px;
+  padding-bottom: 5px;
   align-items: end;
-  color: var(--text-faint);
-  font-size: 12px;
+  color: rgba(255, 255, 255, 0.47);
+  font-size: 11px;
   font-weight: 600;
   text-align: center;
   transition: opacity 250ms var(--ease-calm);
@@ -786,45 +809,61 @@ body {
 .weekdays.is-away {
   opacity: 0;
 }
-.graph-field {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-}
-.graph-picture,
-.tiles {
-  position: absolute;
-  inset: 0;
-}
 .graph-picture {
+  position: absolute;
+  inset: 8px 0 0;
   overflow: hidden;
   touch-action: pan-y; /* up and down is the page's swipe, sideways reads the graph */
 }
+.graph-picture:empty {
+  pointer-events: none; /* the calendar lies under it */
+}
 .tiles {
+  flex: 1;
+  min-height: 0;
   display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   grid-auto-rows: minmax(0, 1fr);
   gap: 5px;
 }
+/* A day: Scale's tile, taller, and filled with its time */
 .graph-page .tile {
   position: relative;
+  container-type: size;
   overflow: hidden;
-  border-radius: 9px;
-  background: var(--surface);
-  color: var(--text);
-  text-align: left;
-  transform-origin: 0 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.075);
+  color: rgba(255, 255, 255, 0.64);
+  transition: scale 160ms ease;
+}
+.graph-page .tile:active,
+.graph-page .year-month:active,
+.graph-page .graph-title:active {
+  opacity: 1;
+  scale: 0.95;
+  transition: none;
+}
+.graph-page .graph-title,
+.graph-page .year-month {
+  transition: scale 150ms ease;
+}
+.graph-page .graph-title {
+  transform-origin: 0 50%;
 }
 .graph-old {
   position: absolute;
-  inset: 0;
+  inset: 8px 0 0;
   pointer-events: none;
 }
 /* The days leave the calendar and stand in a row, where the graph draws its lines (lineUp in calendar.js) */
-.is-lining-up .tiles {
-  pointer-events: none;
+/* Today's ring would be a white bar there */
+.is-lining-up .is-now::after,
+.weekdays.is-away + .tiles .is-now::after {
+  opacity: 0;
 }
-.is-lining-up .tile {
-  outline: none !important;
+.is-lining-up .tiles,
+.is-lining-up .year-grid {
+  pointer-events: none;
 }
 .is-lining-up .graph-picture {
   visibility: hidden;
@@ -841,29 +880,88 @@ body {
 }
 .tile b {
   position: absolute;
-  left: 6px;
-  top: 4px;
-  font-size: 13px;
-  font-weight: 600;
+  left: 0;
+  right: 0;
+  bottom: calc(100cqh - 19px);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 13px;
+  text-align: center;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 3px #000, 0 0 6px rgba(0, 0, 0, 0.7); /* over any color */
 }
-.graph-page .tile.is-empty {
-  background: none;
-  box-shadow: inset 0 0 0 1.5px #3a3a3c;
-  color: var(--text-muted);
+/* As high as the fill, with the number in black where the fill is under it */
+.tile u {
+  position: absolute;
+  inset: auto 0 0;
+  overflow: hidden;
+  color: #000;
+  text-decoration: none;
+}
+.tile u b {
+  font-weight: 700;
 }
 .graph-page .tile.is-ahead {
-  background: none;
-  color: var(--text-faint);
-}
-.tile.is-ahead b {
-  font-weight: 500;
-  text-shadow: none;
+  opacity: 0.34;
 }
 .graph-page .tile.is-now {
-  outline: 2px solid var(--text);
-  outline-offset: 1.5px;
+  color: var(--text);
+}
+.tile.is-now::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+
+/* The whole year: four months across and three down, each a small copy of the month */
+.year-grid {
+  position: absolute;
+  inset: 8px 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, var(--days-w));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  justify-content: space-between;
+  gap: 4px 0;
+}
+.graph-page .year-month {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  color: rgba(255, 255, 255, 0.64);
+  text-align: left;
+}
+.year-month b {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+}
+.graph-page .year-month.is-viewed {
+  color: var(--text);
+}
+.graph-page .year-month:disabled {
+  color: rgba(255, 255, 255, 0.47);
+}
+.year-days {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: calc(5px * var(--k));
+  width: var(--days-w);
+  height: var(--days-h);
+}
+.year-days i {
+  border-radius: calc(8px * var(--k));
+  background-color: rgba(255, 255, 255, 0.075);
+}
+.year-days .is-ahead {
+  opacity: 0.4;
+}
+.year-days .is-now {
+  box-shadow: inset 0 0 0 1px var(--text);
 }
 .graph-old text,
 .graph-picture text {

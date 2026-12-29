@@ -5,7 +5,7 @@
  */
 import { formatCumulative, getLocalDateKey } from './timer-core.js';
 import { buildBackup, readBackup, restoreLog } from './backup.js';
-import { drawTiles, lineUp } from './calendar.js';
+import { LEAST, createYearZoom, drawTiles, drawYear, lineUp } from './calendar.js';
 import { isDayOpen, largeTime, openDay } from './day.js';
 import { NONE, NOT_SORTED, activityColor, dayTotal, moveTime, pileOf, runsOf, seriesOf, setTime, spread, timeOn } from './activity-log.js';
 import {
@@ -52,15 +52,16 @@ const el = {
   back: $('graph-back'),
   title: $('graph-title'),
   next: $('graph-next'),
-  by: $('graph-by'),
   kind: $('graph-kind'),
   open: $('graph-open'),
   more: $('graph-more'),
   time: $('graph-time'),
   list: $('graph-list'),
   picture: $('graph-picture'),
-  field: $('tiles').parentElement,
+  field: $('cal-body'),
+  month: $('cal-month'),
   tiles: $('tiles'),
+  yearGrid: $('year-grid'),
   weekdays: $('weekdays'),
 };
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -68,6 +69,7 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let year = 0;
 let month = 0;
 let isYear = false;
+let monthsYear = 0; // the year of the month that was on screen before the year
 let { byAnchor, kind } = readView();
 let alone = null; // the activity or anchor shown by itself
 let picked = null; // a day of the month, or a month of the year, from 0
@@ -76,6 +78,7 @@ let isOpen = false;
 let drawnOn = null; // the day it was when the page was last drawn
 let whenClosed = () => {};
 let lining = null; // the tiles on their way between the calendar and the graph: { as, toCalendar, animations }
+const yearZoom = createYearZoom({ month: el.month, tiles: el.tiles, year: el.yearGrid });
 let leaving = []; // the animations of a row of tiles that is fading
 
 function readView() {
@@ -96,13 +99,16 @@ function saveView() {
 }
 
 const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
-const monthName = (m, style = 'long') => new Date(2026, m, 1).toLocaleDateString('en-GB', { month: style });
+const monthName = (m, style = 'long') => {
+  const name = new Date(2026, m, 1).toLocaleDateString('en-GB', { month: 'long' });
+  return style === 'short' ? name.slice(0, 3) : name;
+};
 const keysOf = (y, m) => range(daysIn(y, m)).map((d) => getLocalDateKey(new Date(y, m, d + 1)));
 const sum = (list) => list.reduce((total, ms) => total + ms, 0);
 
 function showThisMonth() {
   const now = new Date();
-  year = now.getFullYear();
+  year = monthsYear = now.getFullYear();
   month = now.getMonth();
   isYear = false;
   picked = null;
@@ -266,46 +272,52 @@ function totalsSvg(period, w, h) {
 const sayBoth = (words, action) => `${words}, ${action}`;
 
 function titleText() {
-  if (picked === null) return isYear ? String(year) : monthName(month);
+  if (picked === null) return isYear ? String(year) : `${monthName(month)}${year === new Date().getFullYear() ? '' : ` ${year}`}`;
   if (kind === 'totals' && picked > 0) {
     return isYear ? `Jan to ${monthName(picked, 'short')}` : `1 to ${picked + 1} ${monthName(month, 'short')}`;
   }
   return isYear ? monthName(picked) : `${picked + 1} ${monthName(month)}`;
 }
 
-function drawCalendar({ dates, last }) {
+/** The month's tiles and, with `withYear`, the year they are a part of. One scale for all: a day looks alike in both. */
+function drawCalendar(withYear) {
   const log = getLog();
-  const hasToday = dates.includes(getLocalDateKey());
-  const items = isYear
-    ? range(12).map((m) => {
-        const [first, to] = spanOf({ dates }, m);
-        const days = dates.slice(first, to + 1);
-        const words = `${monthName(m)}, ${formatCumulative(sum(days.map((date) => dayTotal(log, date))))}`;
-        return {
-          label: monthName(m, 'short'),
-          words,
-          pile: pileOf(log, days, byAnchor),
-          isNow: first <= last && last <= to && hasToday,
-          isAhead: first > last,
-        };
-      })
-    : dates.map((date, d) => ({
-        label: d + 1,
-        words: `${dayWords(date)}, ${formatCumulative(dayTotal(log, date))}`,
-        pile: pileOf(log, [date], byAnchor),
-        isNow: d === last && hasToday,
-        isAhead: d > last,
-      }));
-  drawTiles(el.tiles, items, {
-    columns: isYear ? 3 : 7,
-    lead: isYear ? 0 : (new Date(year, month, 1).getDay() + 6) % 7, // weeks start on a Monday
-    least: isYear ? 20 * HOUR : 4 * HOUR, // a first short timer doesn't fill the whole tile
-    alone,
-  });
+  const today = getLocalDateKey();
+  const months = range(12).map((m) => keysOf(year, m));
+  const most = Math.max(LEAST, ...months.flat().map((date) => dayTotal(log, date)));
+  const leadOf = (m) => (new Date(year, m, 1).getDay() + 6) % 7; // weeks start on a Monday
+  const dayOf = (date) => ({ pile: pileOf(log, [date], byAnchor), isNow: date === today, isAhead: date > today });
+  const items = months[month].map((date, d) => ({
+    ...dayOf(date),
+    label: d + 1,
+    words: `${dayWords(date)}, ${formatCumulative(dayTotal(log, date))}`,
+  }));
+  drawTiles(el.tiles, items, { lead: leadOf(month), most, alone });
+  if (!withYear) return;
+  const year12 = months.map((dates, m) => ({
+    name: monthName(m, 'short'),
+    words: `${monthName(m)}, ${formatCumulative(sum(dates.map((date) => dayTotal(log, date))))}`,
+    lead: leadOf(m),
+    days: dates.map(dayOf),
+    isAhead: dates[0] > today,
+    isViewed: m === month && year === monthsYear,
+  }));
+  drawYear(el.yearGrid, year12, { tiles: el.tiles, most, alone });
+}
+
+/** Shows what the calendar's box holds now: the month, the year or the graph. */
+function showBox() {
+  const hasTiles = kind === 'calendar' || lining !== null;
+  el.field.classList.toggle('is-year', isYear);
+  el.month.inert = isYear;
+  el.tiles.hidden = !hasTiles;
+  if (!yearZoom.isPlaying()) el.yearGrid.hidden = !(isYear && hasTiles);
+  el.weekdays.classList.toggle('is-away', kind !== 'calendar');
 }
 
 /** Chooses between the calendar and the graphs. The days leave the calendar, line up and become the graph, or go back. */
 function showKind(next) {
+  yearZoom.end();
   const before = kind;
   const under = lining;
   const toCalendar = next === 'calendar';
@@ -335,16 +347,17 @@ function startLiningUp(as, toCalendar) {
   el.field.classList.add('is-lining-up'); // only the tiles show
   drawGraph();
   const { left, top, height } = el.picture.getBoundingClientRect();
-  const tiles = [...el.tiles.children];
+  const tiles = [...(isYear ? el.yearGrid : el.tiles).children];
   const delay = toCalendar ? ROW_MS : 0;
   lining.animations = lineUp(tiles, {
     x: (i) => left + columnX(i, tiles.length, as),
     top: top + TOP,
     height: height - TOP - FOOT,
+    widest: isYear ? 40 : 8,
     toCalendar,
     delay,
   });
-  if (toCalendar) lining.animations.push(el.tiles.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ROW_MS, fill: 'backwards' }));
+  if (toCalendar) lining.animations.push(tiles[0].parentElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ROW_MS, fill: 'backwards' }));
   lining.animations[0].onfinish = () => {
     if (lining.toCalendar) {
       stopLiningUp();
@@ -354,8 +367,9 @@ function startLiningUp(as, toCalendar) {
     lining = null;
     el.field.classList.remove('is-lining-up');
     drawGraph(true);
-    el.tiles.hidden = false; // the row fades while the lines are drawn over it
-    const fade = el.tiles.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
+    const row = tiles[0].parentElement;
+    row.hidden = false; // the row fades while the lines are drawn over it
+    const fade = row.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
     leaving = [...animations, fade];
     fade.onfinish = stopLiningUp;
   };
@@ -366,7 +380,8 @@ function stopLiningUp() {
   lining = null;
   leaving = [];
   el.field.classList.remove('is-lining-up');
-  el.tiles.hidden = kind !== 'calendar';
+  for (const tile of [...el.tiles.children, ...el.yearGrid.children]) tile.style.transformOrigin = '';
+  showBox();
 }
 
 /** What the graph shows now fades, over whatever comes in its place. */
@@ -395,10 +410,10 @@ export function drawGraph(play = false) {
   el.time.innerHTML = largeTime(timeOf(list.find(({ id }) => id === alone)?.days ?? all));
 
   el.title.textContent = titleText();
-  el.by.textContent = byAnchor ? 'Anchors' : 'Activities';
   el.title.setAttribute('aria-expanded', String(isYear));
-  el.back.classList.toggle('is-away', picked !== null);
-  el.next.hidden = picked !== null || dates.at(-1) >= getLocalDateKey();
+  el.back.hidden = el.next.hidden = !isYear || picked !== null; // a month is reached through its year, as in Scale
+  el.back.disabled = year <= firstYear();
+  el.next.disabled = year >= new Date().getFullYear();
   // Once the arrows are in place: a long name on a small phone on its side
   if (el.title.scrollWidth > el.title.clientWidth) el.title.textContent = titleText().replace(monthName(month), monthName(month, 'short'));
   el.kind.dataset.shows = kind;
@@ -406,16 +421,19 @@ export function drawGraph(play = false) {
   el.kind.children[1].textContent = isYear ? 'Each week' : 'Each day';
   el.open.hidden = picked === null;
   el.open.textContent = isYear ? 'Open month' : 'Open day';
-  el.more.hidden = el.by.parentElement.hidden = picked !== null; // the same place
+  el.more.hidden = picked !== null; // the same place
   // What each button does, for a screen reader; on screen its place and symbol say it
   const unit = isYear ? 'year' : 'month';
-  el.back.setAttribute('aria-label', `Previous ${unit}`);
-  el.next.setAttribute('aria-label', `Next ${unit}`);
   el.title.setAttribute(
     'aria-label',
     sayBoth(el.title.textContent, picked !== null ? `back to the whole ${unit}` : isYear ? 'show one month' : 'show the year')
   );
 
+  // As much room as the year's list needs, so that the calendar keeps its size when the year opens
+  const inYear = isYear ? list : seriesOf(getLog(), range(12).flatMap((m) => keysOf(year, m)), byAnchor).list;
+  const rows = inYear.filter(({ total, code }) => total > 0 || code).length;
+  const looseRow = !byAnchor && inYear.some(({ id }) => id === NONE) ? 1 : 0;
+  el.list.style.setProperty('--rows', byAnchor || window.innerWidth <= 350 ? rows : Math.ceil((rows - looseRow) / 2) + looseRow);
   el.list.classList.toggle('is-wide', byAnchor);
   el.list.innerHTML = list
     .filter(({ total, code }) => total > 0 || code)
@@ -426,11 +444,9 @@ export function drawGraph(play = false) {
     })
     .join('');
 
-  const isCalendar = kind === 'calendar';
-  el.tiles.hidden = !isCalendar && !lining;
-  el.weekdays.classList.toggle('is-away', !isCalendar || isYear);
-  if (isCalendar || lining) drawCalendar(period);
-  if (isCalendar) {
+  showBox();
+  if (kind === 'calendar' || lining) drawCalendar(isYear || yearZoom.isPlaying());
+  if (kind === 'calendar') {
     el.picture.innerHTML = '';
     return;
   }
@@ -459,7 +475,10 @@ const dayWords = (key, month = 'long') => new Date(`${key}T12:00`).toLocaleDateS
 /** Where a day, or its month in a year, is on screen: its tile, or its line up and down on the graph. */
 function placeOf(date) {
   const position = Number(isYear ? date.slice(5, 7) : date.slice(8)) - 1;
-  if (kind === 'calendar') return (el.tiles.children[position] ?? el.tiles).getBoundingClientRect();
+  if (kind === 'calendar') {
+    const box = isYear ? el.yearGrid.children[position].lastElementChild : el.tiles;
+    return (box.children[Number(date.slice(8)) - 1] ?? box).getBoundingClientRect();
+  }
   const { left, top, height } = el.picture.getBoundingClientRect();
   const count = isYear ? 12 : daysIn(year, month);
   return new DOMRect(left + columnX(position, count) - 4, top + TOP, 8, height - TOP - FOOT);
@@ -470,13 +489,69 @@ function showDay(date) {
   openDay(date, () => placeOf(date), () => pick(null));
 }
 
-function showMonth(position) {
+// =========================================================
+// THE YEAR
+// =========================================================
+
+/** The first year with any time, or that of the month on screen. */
+const firstYear = () => Object.keys(getLog().days).reduce((first, date) => Math.min(first, Number(date.slice(0, 4))), monthsYear);
+
+function letGo() {
   stopLiningUp();
+  yearZoom.end();
   clearTimeout(pickTimeoutId);
   picked = null;
-  month = position;
+}
+
+function openYear() {
+  letGo();
+  isYear = true;
+  monthsYear = year;
+  zoomYear(true);
+}
+
+/** Out of the year into a month of it, or with null back to the one it was opened from. */
+function closeYear(position = null) {
+  letGo();
+  const isSameYear = position !== null || year === monthsYear;
+  if (position !== null) month = position;
+  else year = monthsYear;
+  monthsYear = year;
   isYear = false;
+  if (isSameYear) {
+    zoomYear(false);
+    return;
+  }
+  drawGraph(true); // another year is on screen, so the month fades in where it was
+  if (!reducedMotion.matches && kind === 'calendar') el.month.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+}
+
+function zoomYear(isOpening) {
+  if (kind !== 'calendar') {
+    if (!reducedMotion.matches) fadeOldLines();
+    drawGraph(true);
+    return;
+  }
+  if (!isOpening) drawCalendar(true); // before it goes, with the month that was chosen marked
+  drawGraph();
+  if (reducedMotion.matches) return;
+  el.yearGrid.hidden = false;
+  yearZoom.play(month, isOpening, showBox);
+}
+
+/** Another year slides in, as in Scale. */
+function showYear(step) {
+  letGo();
+  year += step;
   drawGraph(true);
+  if (reducedMotion.matches) return;
+  const slide = (element, px, opacity) =>
+    element.animate([{ opacity, transform: `translateX(${px * step}px)` }, { opacity: 1, transform: 'none' }], {
+      duration: 220,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    });
+  slide(kind === 'calendar' ? el.yearGrid : el.picture, 18, 0.25);
+  slide(el.title, 9, 0.35);
 }
 
 // =========================================================
@@ -653,14 +728,6 @@ export function showGraph(show, smooth = true) {
   });
 }
 
-function move(step) {
-  stopLiningUp();
-  const to = new Date(isYear ? year + step : year, isYear ? month : month + step, 1);
-  year = to.getFullYear();
-  month = to.getMonth();
-  drawGraph(true);
-}
-
 const innerWidthOf = (as = kind) => el.picture.clientWidth - LEFT - (as === 'totals' ? NAMES : RIGHT);
 
 /** Where on the graph a day of `count`, or a month of the year, stands. */
@@ -680,21 +747,6 @@ function positionAt(event) {
       ? Math.round(part * period.dates.length) - 1
       : Math.round(part * (period.dates.length - 1));
   return Math.max(0, Math.min(lastPick(period), position));
-}
-
-/** A tap on `label` opens a menu of two names, with the one in use ticked. `isSecond` says which that is. */
-function openChoice(label, names, isSecond, choose) {
-  const opener = label.parentElement;
-  opener.addEventListener('click', (event) => {
-    const [first, second] = names();
-    const tickIf = (isOn) => (isOn ? TICK : '');
-    openMenu(opener, event, menuRow('1', tickIf(!isSecond()), first) + menuRow('2', tickIf(isSecond()), second), (id) => {
-      if ((id === '2') === isSecond()) return;
-      choose(id === '2');
-      saveView();
-      drawGraph(true);
-    });
-  });
 }
 
 function showAlone(id) {
@@ -759,31 +811,36 @@ export function startGraph(onClose) {
   el.more.addEventListener('click', (event) => {
     const saved = lastSaved();
     const when = saved ? `<small>${dayWords(saved, 'short')}</small>` : '';
-    openMenu(el.more, event, menuRow('save', '', 'Save a backup', when) + menuRow('restore', '', 'Restore from backup'), (id) => {
+    const rows = [
+      menuRow('activities', byAnchor ? '' : TICK, 'Activities'),
+      menuRow('anchors', byAnchor ? TICK : '', 'Anchors'),
+      '<hr />',
+      menuRow('save', '', 'Save a backup', when),
+      menuRow('restore', '', 'Restore from backup'),
+    ];
+    openMenu(el.more, event, rows.join(''), (id) => {
       if (id === 'save') saveBackup();
-      else restoreInput.click();
+      else if (id === 'restore') restoreInput.click();
+      else if ((id === 'anchors') !== byAnchor) {
+        byAnchor = !byAnchor;
+        alone = null;
+        saveView();
+        drawGraph(true);
+      }
     });
   });
   restoreInput.addEventListener('change', () => {
     const [file] = restoreInput.files;
     if (file) restoreBackup(file).finally(() => (restoreInput.value = ''));
   });
-  el.open.addEventListener('click', () => (isYear ? showMonth(picked) : showDay(readPeriod().dates[picked])));
+  el.open.addEventListener('click', () => (isYear ? closeYear(picked) : showDay(readPeriod().dates[picked])));
   $('graph-close').addEventListener('click', () => showGraph(false));
-  el.back.addEventListener('click', () => move(-1));
-  el.next.addEventListener('click', () => move(1));
+  el.back.addEventListener('click', () => showYear(-1));
+  el.next.addEventListener('click', () => showYear(1));
   el.title.addEventListener('click', () => {
-    if (picked !== null) {
-      pick(null);
-      return;
-    }
-    stopLiningUp();
-    isYear = !isYear;
-    drawGraph(true);
-  });
-  openChoice(el.by, () => ['Activities', 'Anchors'], () => byAnchor, (second) => {
-    byAnchor = second;
-    alone = null;
+    if (picked !== null) pick(null);
+    else if (isYear) closeYear();
+    else openYear();
   });
   el.kind.addEventListener('click', ({ target }) => {
     const chosen = target.closest('button')?.dataset.kind;
@@ -791,10 +848,11 @@ export function startGraph(onClose) {
   });
   el.tiles.addEventListener('click', (event) => {
     const tile = event.target.closest('.tile');
-    if (!tile) return;
-    const position = Number(tile.dataset.position);
-    if (isYear) showMonth(position);
-    else showDay(readPeriod().dates[position]);
+    if (tile) showDay(readPeriod().dates[Number(tile.dataset.position)]);
+  });
+  el.yearGrid.addEventListener('click', (event) => {
+    const one = event.target.closest('.year-month');
+    if (one && isYear) closeYear(Number(one.dataset.position)); // it still shows while it zooms away
   });
 
   // The list: a tap on an activity opens its menu, a tap on an anchor shows it alone
