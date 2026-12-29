@@ -2,6 +2,14 @@
 
 What was taken out of StandBy, so that it can be found and brought back. No code is kept here: the pull requests show each line, and the commit named in each entry is the last one with the feature. Add an entry, newest first, in the pull request that removes something. Looks removed earlier (Night, Retro, Glass and Liquid) are under "Look" in `PROGRESS.md`, and the counter's goal is in its Changelog at `v1.6.0`.
 
+## The timer's own page, `Today` and the swipe up
+
+- **What it was.** StandBy opened on a page with the activity's name, three pickers (hours, minutes, seconds), Start and `Today · 1h 56m`. A swipe up or a tap on `Today` went to the graph under it, and a small timer went back.
+- **How it worked.** Two pages in one vertical scroller with `scroll-snap`; `showGraph` in `graph.js` moved between them. The pickers went back to 0 after every timer.
+- **Why it went.** In the design the owner chose whole on 2026-12-29, the month is the first screen and a timer grows out of today. The three pickers live on behind "Another length…". Today's total is on its tile, a tap away.
+- **Built in.** Before v1.0.1 (the pickers), #46 (v1.15.0, the page under it).
+- **Removed in.** The pull request of v1.26.0. Last version with it: v1.25.0.
+
 ## The card with every activity's time on a day
 
 - **What it was.** Holding a day on the graph, or Change time while a day was picked, opened a card with hours and minutes to choose for each activity. Any day could be set to an exact time there, also from nothing.
