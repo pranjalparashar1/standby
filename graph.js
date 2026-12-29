@@ -1,10 +1,12 @@
 /**
- * The graph under the timer: a month or a year of time, with a line for each activity or anchor.
- * Each day by itself, where a line breaks on a day without any time, or as running totals. Drag along it to read a day, hold a day to correct it.
+ * The page under the timer: a month or a year of time, as a calendar (calendar.js) or as a graph with a
+ * line for each activity or anchor. The graph shows each day by itself, where a line breaks on a day
+ * without any time, or running totals. Drag along it to read a day.
  */
 import { formatCumulative, getLocalDateKey } from './timer-core.js';
 import { buildBackup, readBackup, restoreLog } from './backup.js';
-import { NONE, activityColor, moveTime, runsOf, seriesOf, setTime, spread, timeOn } from './activity-log.js';
+import { drawTiles } from './calendar.js';
+import { NONE, NOT_SORTED, activityColor, dayTotal, moveTime, pileOf, runsOf, seriesOf, setTime, spread, timeOn } from './activity-log.js';
 import {
   CHEVRONS,
   PLUS,
@@ -27,6 +29,7 @@ import {
   say,
 } from './activities.js';
 
+const KINDS = ['calendar', 'each', 'totals'];
 const VIEW_KEY = 'standby_graph_v1';
 const SAVED_KEY = 'standby_last_backup_v1'; // the day a backup was last saved
 const MINUTE = 60_000;
@@ -55,13 +58,15 @@ const el = {
   time: $('graph-time'),
   list: $('graph-list'),
   picture: $('graph-picture'),
+  tiles: $('tiles'),
+  weekdays: $('weekdays'),
 };
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 let year = 0;
 let month = 0;
 let isYear = false;
-let { byAnchor, totals } = readView(); // totals: running totals in place of each day
+let { byAnchor, kind } = readView();
 let alone = null; // the activity or anchor shown by itself
 let picked = null; // a day of the month, or a month of the year, from 0
 let pickTimeoutId = null;
@@ -71,15 +76,15 @@ let whenClosed = () => {};
 function readView() {
   try {
     const saved = JSON.parse(localStorage.getItem(VIEW_KEY));
-    return { byAnchor: saved?.byAnchor === true, totals: saved?.totals === true };
+    return { byAnchor: saved?.byAnchor === true, kind: KINDS.includes(saved?.kind) ? saved.kind : 'calendar' };
   } catch {
-    return { byAnchor: false, totals: false };
+    return { byAnchor: false, kind: 'calendar' };
   }
 }
 
 function saveView() {
   try {
-    localStorage.setItem(VIEW_KEY, JSON.stringify({ byAnchor, totals }));
+    localStorage.setItem(VIEW_KEY, JSON.stringify({ byAnchor, kind }));
   } catch {
     // Ignore storage errors
   }
@@ -253,15 +258,45 @@ function totalsSvg(period, w, h) {
   return `${rulesSvg(max / HOUR, y, width)}${marker}${lines}${coverSvg(w, base)}<g class="graph-ends">${dots}${names}</g>${datesSvg(dates.length, dateAt, h)}`;
 }
 
-const singleName = () => (isYear ? 'Each week' : 'Each day');
 const sayBoth = (words, action) => `${words}, ${action}`;
 
 function titleText() {
   if (picked === null) return isYear ? String(year) : monthName(month);
-  if (totals && picked > 0) {
+  if (kind === 'totals' && picked > 0) {
     return isYear ? `Jan to ${monthName(picked, 'short')}` : `1 to ${picked + 1} ${monthName(month, 'short')}`;
   }
   return isYear ? monthName(picked) : `${picked + 1} ${monthName(month)}`;
+}
+
+function drawCalendar({ dates, last }) {
+  const log = getLog();
+  const hasToday = dates.includes(getLocalDateKey());
+  const items = isYear
+    ? range(12).map((m) => {
+        const [first, to] = spanOf({ dates }, m);
+        const days = dates.slice(first, to + 1);
+        const words = `${monthName(m)}, ${formatCumulative(sum(days.map((date) => dayTotal(log, date))))}`;
+        return {
+          label: monthName(m, 'short'),
+          words,
+          pile: pileOf(log, days, byAnchor),
+          isNow: first <= last && last <= to && hasToday,
+          isAhead: first > last,
+        };
+      })
+    : dates.map((date, d) => ({
+        label: d + 1,
+        words: `${dayWords(date)}, ${formatCumulative(dayTotal(log, date))}`,
+        pile: pileOf(log, [date], byAnchor),
+        isNow: d === last && hasToday,
+        isAhead: d > last,
+      }));
+  drawTiles(el.tiles, items, {
+    columns: isYear ? 3 : 7,
+    lead: isYear ? 0 : (new Date(year, month, 1).getDay() + 6) % 7, // weeks start on a Monday
+    least: isYear ? 20 * HOUR : 4 * HOUR, // a first short timer doesn't fill the whole tile
+    alone,
+  });
 }
 
 /** `play`: draw the lines from left to right. */
@@ -270,7 +305,7 @@ export function drawGraph(play = false) {
   const { list, all, dates, last } = period;
   if (!list.some(({ id }) => id === alone)) alone = null;
   const [first, to] = spanOf(period, picked);
-  const from = totals ? 0 : first; // running totals count from the start, up to what is picked
+  const from = kind === 'totals' ? 0 : first; // running totals count from the start, up to what is picked
   const timeOf = (days) => sum(days.slice(from, to + 1));
 
   const minutes = Math.floor(timeOf(list.find(({ id }) => id === alone)?.days ?? all) / MINUTE);
@@ -278,18 +313,17 @@ export function drawGraph(play = false) {
   el.time.innerHTML =
     (hours ? `${hours}<small>h</small>` : '') + (minutes % 60 || !hours ? `${minutes % 60}<small>m</small>` : '');
 
-  const now = new Date();
-  const isLatest = isYear ? year >= now.getFullYear() : dates.at(-1) >= getLocalDateKey(now);
   el.title.textContent = titleText();
   el.by.textContent = byAnchor ? 'Anchors' : 'Activities';
   el.title.setAttribute('aria-expanded', String(isYear));
   el.back.classList.toggle('is-away', picked !== null);
-  el.next.hidden = picked !== null || isLatest;
+  el.next.hidden = picked !== null || dates.at(-1) >= getLocalDateKey();
   // Once the arrows are in place: a long name on a small phone on its side
   if (el.title.scrollWidth > el.title.clientWidth) el.title.textContent = titleText().replace(monthName(month), monthName(month, 'short'));
-  el.kind.textContent = totals ? 'Running totals' : singleName();
+  for (const button of el.kind.children) button.setAttribute('aria-pressed', String(button.dataset.kind === kind));
+  el.kind.children[1].textContent = isYear ? 'Each week' : 'Each day';
   el.change.hidden = picked === null || !canChange(period, picked);
-  el.more.hidden = !el.change.hidden; // the same place
+  el.more.hidden = el.by.parentElement.hidden = !el.change.hidden; // the same place
   // What each button does, for a screen reader; on screen its place and symbol say it
   const unit = isYear ? 'year' : 'month';
   el.back.setAttribute('aria-label', `Previous ${unit}`);
@@ -299,16 +333,28 @@ export function drawGraph(play = false) {
     sayBoth(el.title.textContent, picked !== null ? `back to the whole ${unit}` : isYear ? 'show one month' : 'show the year')
   );
 
+  el.list.classList.toggle('is-wide', byAnchor);
   el.list.innerHTML = list
-    .map(
-      ({ id, name, code, color, days }) =>
-        `<button type="button" data-id="${id}" aria-pressed="${alone === id}"${alone && alone !== id ? ' class="is-faint"' : ''}><i style="background:${color}"></i><span>${code ? `<b>${code}</b>` : ''}${escapeHtml(name)}</span><em>${formatCumulative(timeOf(days))}</em></button>`
-    )
+    .filter(({ total, code }) => total > 0 || code)
+    .map(({ id, name, code, color, days }) => {
+      const isLoose = id === NONE && !byAnchor;
+      const row = `<button type="button" data-id="${id}" aria-pressed="${alone === id}"${alone && alone !== id ? ' class="is-faint"' : ''}><i${id === NONE ? ' class="is-loose"' : ''} style="background-color:${color}"></i><span>${code ? `<b>${code}</b>` : ''}${escapeHtml(name)}</span><em>${formatCumulative(timeOf(days))}</em></button>`;
+      return isLoose ? `<div class="graph-loose">${row}<button type="button" class="graph-sort">Sort</button></div>` : row;
+    })
     .join('');
+
+  const isCalendar = kind === 'calendar';
+  el.tiles.hidden = !isCalendar;
+  el.weekdays.classList.toggle('is-away', !isCalendar || isYear);
+  if (isCalendar) {
+    el.picture.innerHTML = '';
+    drawCalendar(period);
+    return;
+  }
 
   const { clientWidth: w, clientHeight: h } = el.picture;
   if (w < 60 || h < 60 || last < 0) return;
-  const picture = totals ? totalsSvg(period, w, h) : daysSvg(period, w, h);
+  const picture = kind === 'totals' ? totalsSvg(period, w, h) : daysSvg(period, w, h);
   el.picture.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${picture}</svg>`;
   el.picture.classList.toggle('is-drawing', play && !reducedMotion.matches);
 }
@@ -325,7 +371,6 @@ function pick(position) {
 // CORRECTING A DAY
 // =========================================================
 
-const NONE_NAME = 'No activity set';
 const dayWords = (key, month = 'long') => new Date(`${key}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month });
 
 /** Whether there is anything to correct on a day: an activity, or time without one. */
@@ -348,7 +393,7 @@ function openHoldMenu(position, x, y) {
 function openDayCard(key, event) {
   const log = getLog();
   const rows = log.activities.map(({ id, name }) => ({ id, name }));
-  if (timeOn(log, NONE, key) > 0) rows.push({ id: NONE, name: NONE_NAME });
+  if (timeOn(log, NONE, key) > 0) rows.push({ id: NONE, name: NOT_SORTED });
   const card = document.createElement('form');
   card.className = 'card day-card';
   const minutesOf = (id) => Math.floor(timeOn(log, id, key) / MINUTE);
@@ -386,7 +431,7 @@ function openMoveCard(from, event, { to = null, chosenDay = null, minutes = null
   if (!days.length) return;
   const timeIn = (list) => sum(list.map((date) => timeOn(log, from, date)));
   const words = (ms) => (ms < MINUTE ? 'under a minute' : formatCumulative(ms));
-  const targets = [...log.activities.map(({ id, name }) => ({ id, name })), { id: NONE, name: NONE_NAME }].filter(
+  const targets = [...log.activities.map(({ id, name }) => ({ id, name })), { id: NONE, name: NOT_SORTED }].filter(
     ({ id }) => id !== from && (id !== NONE || log.activities.length)
   );
   let target = to ?? (targets.length === 1 ? targets[0].id : null);
@@ -398,7 +443,7 @@ function openMoveCard(from, event, { to = null, chosenDay = null, minutes = null
   card.setAttribute('aria-label', 'Move time');
   const all = `All of ${isYear ? year : monthName(month)}`;
   const option = (value, name, ms) => `<option value="${value}"${value === first ? ' selected' : ''}>${name} · ${words(ms)}</option>`;
-  card.innerHTML = `${cardHead(activityName(from) ?? NONE_NAME)}
+  card.innerHTML = `${cardHead(activityName(from) ?? NOT_SORTED)}
     <label class="move-day"${days.length > 1 ? '' : ' hidden'}><select name="day" aria-label="Which day">${days.length > 1 ? option('all', all, timeIn(days)) : ''}${days
       .map((date) => option(date, dayWords(date), timeIn([date])))
       .join('')}</select>${CHEVRONS}</label>
@@ -558,12 +603,12 @@ function move(step) {
 /** The day, or the month of the year, under a touch; never one that hasn't come yet. */
 function positionAt(event) {
   const period = readPeriod();
-  const width = el.picture.clientWidth - LEFT - (totals ? NAMES : RIGHT);
+  const width = el.picture.clientWidth - LEFT - (kind === 'totals' ? NAMES : RIGHT);
   const part = (event.clientX - el.picture.getBoundingClientRect().left - LEFT) / width;
   // A running total stands at the end of its day, a day by itself on its date
   const position = isYear
     ? Math.floor(part * 12)
-    : totals
+    : kind === 'totals'
       ? Math.round(part * period.dates.length) - 1
       : Math.round(part * (period.dates.length - 1));
   return Math.max(0, Math.min(lastPick(period), position));
@@ -630,6 +675,10 @@ function showAlone(id) {
 
 /** What a row of the list opens. Returns whether there was a row. */
 function openRow(event) {
+  if (event.target.closest('.graph-sort')) {
+    if (event.type === 'click') openMoveCard(NONE, event);
+    return true;
+  }
   const row = event.target.closest('[data-id]');
   if (!row) return false;
   const { id } = row.dataset;
@@ -707,7 +756,25 @@ export function startGraph(onClose) {
     byAnchor = second;
     alone = null;
   });
-  openChoice(el.kind, () => [singleName(), 'Running totals'], () => totals, (second) => (totals = second));
+  el.kind.addEventListener('click', ({ target }) => {
+    const chosen = target.closest('button')?.dataset.kind;
+    if (!chosen || chosen === kind) return;
+    kind = chosen;
+    clearTimeout(pickTimeoutId);
+    picked = null;
+    saveView();
+    drawGraph(true);
+  });
+  el.tiles.addEventListener('click', (event) => {
+    const tile = event.target.closest('.tile');
+    if (!tile) return;
+    const position = Number(tile.dataset.position);
+    if (isYear) {
+      month = position;
+      isYear = false;
+      drawGraph(true);
+    } else if (canChange(readPeriod(), position)) openDayCard(readPeriod().dates[position], event);
+  });
 
   // The list: a tap or a hold on an activity opens its menu, a tap on an anchor shows it alone
   const rowHeld = onHold(el.list, (event) => openRow(event));

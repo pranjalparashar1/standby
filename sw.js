@@ -14,6 +14,7 @@ const ASSETS = [
   './activity-log.js',
   './activities.js',
   './graph.js',
+  './calendar.js',
   './backup.js',
   './manifest.webmanifest',
   './icons/icon.svg',

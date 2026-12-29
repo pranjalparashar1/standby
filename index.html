@@ -77,6 +77,12 @@
               <path d="M1.5 6.5l4-4 4 4M1.5 11.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </button>
+          <button id="graph-more" type="button" class="graph-icon-btn" aria-label="Backup" aria-haspopup="menu" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button id="graph-change" type="button" class="graph-change" hidden>Change time</button>
           <button id="graph-close" type="button" class="graph-icon-btn" aria-label="Back to the timer">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 14V9.8M9.4 2.6h5.2M12 2.6v3M20 13.6a8 8 0 1 1-16 0a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
@@ -87,21 +93,18 @@
         <div id="graph-list" class="graph-list"></div>
       </div>
       <div class="graph-box">
-        <div class="graph-top">
-        <button type="button" class="graph-switch" aria-haspopup="menu" aria-expanded="false">
-          <span id="graph-kind"></span>
-          <svg viewBox="0 0 11 18" aria-hidden="true">
-            <path d="M1.5 6.5l4-4 4 4M1.5 11.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
-          <button id="graph-change" type="button" class="graph-change" hidden>Change time</button>
-          <button id="graph-more" type="button" class="graph-icon-btn" aria-label="Backup" aria-haspopup="menu" aria-expanded="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" />
-            </svg>
-          </button>
+        <div id="graph-kind" class="graph-kind" role="group" aria-label="Show time as">
+          <button type="button" data-kind="calendar">Calendar</button>
+          <button type="button" data-kind="each">Each day</button>
+          <button type="button" data-kind="totals">Running totals</button>
         </div>
-        <div id="graph-picture" class="graph-picture"></div>
+        <div id="weekdays" class="weekdays" aria-hidden="true">
+          <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+        </div>
+        <div class="graph-field">
+          <div id="graph-picture" class="graph-picture"></div>
+          <div id="tiles" class="tiles"></div>
+        </div>
       </div>
     </section>
   </main>

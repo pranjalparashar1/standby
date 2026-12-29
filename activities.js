@@ -255,7 +255,7 @@ export function openActivityCard(id, event, whenMade = () => {}) {
     } else {
       target.dataset.armed = 'true';
       const hasTime = Object.values(log.days).some((day) => day[id]);
-      target.textContent = `Tap again to delete.${hasTime ? ' Its time stays, with no activity set.' : ''}`;
+      target.textContent = `Tap again to delete.${hasTime ? ' Its time stays, as Not sorted.' : ''}`;
     }
   });
   // Safari moves the whole page to centre a tapped field, also one already in sight. Focused here,

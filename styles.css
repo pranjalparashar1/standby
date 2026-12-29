@@ -530,10 +530,15 @@ body {
   display: none !important;
 }
 
+/* Upright, the parts of both halves stand in one column: the list goes under the picture */
 .graph-side {
-  flex: none;
-  display: flex;
-  flex-direction: column;
+  display: contents;
+}
+.graph-box {
+  order: 1;
+}
+.graph-list {
+  order: 2;
 }
 .graph-top {
   flex: none;
@@ -584,12 +589,6 @@ body {
 .graph-top .graph-switch {
   margin-left: auto;
 }
-.graph-page .graph-box .graph-switch {
-  margin-left: -6px;
-}
-#graph-more {
-  margin-left: auto;
-}
 .graph-page .graph-change {
   height: 44px;
   margin-left: auto;
@@ -631,9 +630,24 @@ body {
 }
 
 .graph-list {
-  max-height: 46vh;
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+  align-content: start;
+  max-height: 23vh;
+  margin-top: 10px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: none;
+}
+.graph-list.is-wide {
+  grid-template-columns: minmax(0, 1fr); /* anchors: their names don't fit side by side */
+}
+@media (max-width: 350px) {
+  .graph-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .graph-list::-webkit-scrollbar {
   display: none;
@@ -641,14 +655,39 @@ body {
 .graph-page .graph-list button {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 8px;
   width: 100%;
-  height: clamp(30px, 5.1vh, 44px);
-  font: 400 17px var(--font-ui);
+  height: 36px;
+  font: 400 15px var(--font-ui);
   text-align: left;
 }
-.graph-list button + button {
-  box-shadow: inset 0 0.5px rgba(255, 255, 255, 0.12);
+/* Time without an activity, with the button that sorts it */
+.graph-loose {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.graph-page .graph-list .graph-sort {
+  position: relative;
+  flex: none;
+  justify-content: center;
+  width: auto;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 15px;
+  background: var(--text);
+  color: #000;
+  font-size: 14px;
+  font-weight: 600;
+}
+.graph-sort::after {
+  content: '';
+  position: absolute;
+  inset: -7px; /* 44px to tap */
+}
+.is-loose {
+  background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(255, 255, 255, 0.2) 4px 8px);
 }
 .graph-page .graph-list .is-faint {
   opacity: 0.34;
@@ -668,10 +707,11 @@ body {
   white-space: nowrap;
 }
 .graph-list b {
-  margin-right: 8px;
+  margin-right: 6px;
   font-weight: 600;
 }
 .graph-list em {
+  font-size: 14px;
   font-style: normal;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
@@ -684,16 +724,112 @@ body {
   flex: 1;
   min-width: 0;
   min-height: 0;
-  margin-top: clamp(0px, 0.8vh, 8px);
   display: flex;
   flex-direction: column;
 }
-.graph-picture {
+/* Calendar, Each day or Running totals */
+.graph-kind {
+  flex: none;
+  display: flex;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.graph-page .graph-kind button {
+  position: relative;
+  flex: 1 1 auto;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--text-muted);
+  font: 500 14px var(--font-ui);
+}
+.graph-kind button::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0; /* 44px to tap */
+}
+.graph-kind [aria-pressed='true'] {
+  background: #58585c;
+}
+.graph-page .graph-kind [aria-pressed='true'] {
+  color: var(--text);
+}
+.weekdays {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  height: 26px;
+  padding-bottom: 4px;
+  align-items: end;
+  color: var(--text-faint);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  transition: opacity 250ms var(--ease-calm);
+}
+.weekdays.is-away {
+  opacity: 0;
+}
+.graph-field {
   position: relative;
   flex: 1;
   min-height: 0;
+}
+.graph-picture,
+.tiles {
+  position: absolute;
+  inset: 0;
+}
+.graph-picture {
   overflow: hidden;
   touch-action: pan-y; /* up and down is the page's swipe, sideways reads the graph */
+}
+.graph-page .tile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+.tile span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column-reverse; /* piled up from the bottom */
+}
+.tile i {
+  flex: none;
+  transition: opacity 220ms var(--ease-calm);
+}
+.tile b {
+  position: absolute;
+  left: 6px;
+  top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 3px #000, 0 0 6px rgba(0, 0, 0, 0.7); /* over any color */
+}
+.graph-page .tile.is-empty {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px #3a3a3c;
+  color: var(--text-muted);
+}
+.graph-page .tile.is-ahead {
+  background: none;
+  color: var(--text-faint);
+}
+.tile.is-ahead b {
+  font-weight: 500;
+  text-shadow: none;
+}
+.graph-page .tile.is-now {
+  outline: 2px solid var(--text);
+  outline-offset: 1.5px;
 }
 .graph-picture svg {
   position: absolute;
@@ -891,6 +1027,8 @@ body {
   .graph-side {
     flex: 0 0 42%;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
   }
   .graph-time {
     margin: 0 0 4px;
@@ -898,14 +1036,13 @@ body {
   }
   .graph-list {
     flex: 1;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 0;
     min-height: 0;
     max-height: none;
   }
-  .graph-page .graph-list button {
-    height: clamp(28px, 9.5vh, 40px);
-  }
   .graph-box {
-    margin-top: 0;
+    padding-top: 4px;
   }
 }
 

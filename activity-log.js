@@ -17,6 +17,7 @@ import { getLocalDateKey } from './timer-core.js';
 export const LOG_KEY = 'standby_log_v2';
 export const GOALS_KEY = 'standby_log_v1'; // v1.13.0 and v1.14.0, with goals; only read, once
 export const NONE = 'none';
+export const NOT_SORTED = 'Not sorted'; // what time without an activity is called
 export const NAME_LENGTH = 24;
 
 /** What an activity can be tied to: any number of these, or none. */
@@ -167,6 +168,30 @@ export function moveTime(log, dates, from, to, ms = Infinity) {
   }
 }
 
+/** Activities in the order they are listed: by first anchor, then as they were added. */
+function inOrder(log) {
+  const rank = ({ anchors }) => (anchors.length ? ANCHORS.findIndex(({ id }) => id === anchors[0]) : ANCHORS.length);
+  return [...log.activities].sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * The time on some dates as a pile, from the bottom up: [{ id, ms, color }]. By anchor, time under two
+ * anchors is split between them, so that a pile is never taller than the time there was.
+ */
+export function pileOf(log, dates, byAnchor) {
+  const pile = new Map([...(byAnchor ? ANCHORS : inOrder(log)).map(({ id }) => [id, 0]), [NONE, 0]]);
+  for (const date of dates) {
+    for (const [id, ms] of Object.entries(log.days[date] ?? {})) {
+      const anchors = byAnchor ? (findActivity(log, id)?.anchors ?? []) : [id];
+      const under = anchors.length ? anchors : [NONE];
+      for (const one of under) pile.set(one, pile.get(one) + ms / under.length);
+    }
+  }
+  return [...pile]
+    .filter(([, ms]) => ms > 0)
+    .map(([id, ms]) => ({ id, ms, color: byAnchor ? anchorColor(id) : activityColor(log, id) }));
+}
+
 export const anchorColor = (id) => COLORS[id]?.[0] ?? NONE_COLOR;
 
 /** An activity's color comes from its first anchor. */
@@ -189,17 +214,14 @@ export function seriesOf(log, dates, byAnchor) {
     const days = dates.map((date) => sum(ids.map((one) => timeOn(log, one, date))));
     return { id, name, code, color, days, total: sum(days) };
   };
-  const rank = ({ anchors }) => (anchors.length ? ANCHORS.findIndex(({ id }) => id === anchors[0]) : ANCHORS.length);
   const list = byAnchor
     ? ANCHORS.map(({ id, name }) => {
         const ids = log.activities.filter(({ anchors }) => anchors.includes(id)).map((activity) => activity.id);
         return series(id, name, anchorColor(id), ids, id);
       })
-    : [...log.activities]
-        .sort((a, b) => rank(a) - rank(b))
-        .map(({ id, name }) => series(id, name, activityColor(log, id), [id]));
+    : inOrder(log).map(({ id, name }) => series(id, name, activityColor(log, id), [id]));
   const loose = byAnchor ? log.activities.filter(({ anchors }) => !anchors.length).map(({ id }) => id) : [];
-  const rest = series(NONE, byAnchor ? 'No anchor' : 'No activity set', NONE_COLOR, [...loose, NONE]);
+  const rest = series(NONE, byAnchor ? 'No anchor' : NOT_SORTED, NONE_COLOR, [...loose, NONE]);
   if (rest.total > 0) list.push(rest);
   return { list, all: dates.map((date) => dayTotal(log, date)) };
 }
