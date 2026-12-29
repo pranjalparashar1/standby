@@ -83,7 +83,8 @@ export function changeLog(change) {
   try {
     localStorage.setItem(LOG_KEY, JSON.stringify(log));
   } catch {
-    // Ignore storage errors
+    // Still counted for as long as the app stays open, and in a backup saved until then
+    say('StandBy couldn’t save your time on this phone. Save a backup before you close StandBy.', 10_000);
   }
   renderActivities();
 }

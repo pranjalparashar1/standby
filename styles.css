@@ -755,6 +755,10 @@ body {
   pointer-events: none;
   transition: opacity 220ms var(--ease-calm);
 }
+.standby-view:not(.hidden) ~ .notice {
+  top: calc(env(safe-area-inset-top, 0px) + 16px); /* off the timer's buttons */
+  bottom: auto;
+}
 .notice.is-on {
   opacity: 1;
 }
