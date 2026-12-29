@@ -4,7 +4,7 @@
  */
 
 export const STORAGE_KEY = 'standby_timer_state_v2';
-export const DAILY_KEY = 'standby_daily_total_v1'; // before v1.13.0; only read, by goals.js
+export const DAILY_KEY = 'standby_daily_total_v1'; // before v1.13.0; only read, by activities.js
 
 /**
  * Format remaining milliseconds for StandBy display.

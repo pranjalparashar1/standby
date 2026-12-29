@@ -10,8 +10,17 @@ import {
   computeUnloggedElapsedMs,
   formatCumulative,
 } from './timer-core.js';
-import { currentGoal, goalName, isOverlayOpen, logTime, nudge, renderGoals, startGoals, todayTotalMs } from './goals.js';
-import { drawCalendar, isCalendarOpen, showCalendar, startCalendar } from './calendar.js';
+import {
+  activityName,
+  currentActivity,
+  isOverlayOpen,
+  logTime,
+  nudge,
+  renderActivities,
+  startActivities,
+  todayTotalMs,
+} from './activities.js';
+import { drawGraph, isGraphOpen, showGraph, startGraph } from './graph.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
 const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer keeps the screen on
@@ -78,7 +87,7 @@ const ICON_REPLAY =
 function loadTimerState() {
   try {
     const saved = readTimerState(JSON.parse(localStorage.getItem(STORAGE_KEY)));
-    if (saved) return saved;
+    if (saved) return { ...saved, activityId: saved.activityId ?? saved.goalId }; // goalId: v1.13.0 and v1.14.0
   } catch {
     // Ignore storage errors
   }
@@ -99,18 +108,18 @@ function saveTimerState() {
   }
 }
 
-// Adds what the timer has counted since the last time to the day and the goal it was for. Called at
+// Adds what the timer has counted since the last time to the day and the activity it was for. Called at
 // every pause and end, so each call is one unbroken stretch of time.
 function recordElapsed(nowMs = Date.now()) {
   const deltaMs = computeUnloggedElapsedMs(timerState, nowMs);
   if (deltaMs <= 0) return;
-  logTime(timerState.goalId, deltaMs, getLastActiveMs(timerState, nowMs));
+  logTime(timerState.activityId, deltaMs, getLastActiveMs(timerState, nowMs));
   timerState = { ...timerState, loggedMs: (timerState.loggedMs ?? 0) + deltaMs };
 }
 
 function renderTime() {
   el.dailySummary.textContent = `Today · ${formatCumulative(todayTotalMs())}`;
-  drawCalendar();
+  drawGraph();
 }
 
 // =========================================================
@@ -194,9 +203,9 @@ function syncView() {
 // TIMER ACTIONS
 // =========================================================
 
-function startTimer(durationMs, goalId) {
+function startTimer(durationMs, activityId) {
   enterFullscreen();
-  timerState = { ...createRunningTimer(durationMs), goalId };
+  timerState = { ...createRunningTimer(durationMs), activityId };
   saveTimerState();
   syncView();
   syncWakeLock();
@@ -214,7 +223,7 @@ function togglePauseOrReplay() {
   } else if (timerState.status === 'paused') {
     timerState = resumeTimerState(timerState);
   } else if (timerState.status === 'finished') {
-    startTimer(timerState.durationMs || DEFAULT_DURATION_MS, timerState.goalId);
+    startTimer(timerState.durationMs || DEFAULT_DURATION_MS, timerState.activityId);
     return;
   }
   saveTimerState();
@@ -362,7 +371,7 @@ function render(nowMs) {
   const { status } = timerState;
   const isFinished = status === 'finished';
   const formatted = formatRemaining(remainingMs);
-  const label = isFinished ? 'Done' : status === 'paused' ? 'Paused' : (goalName(timerState.goalId) ?? 'Timer');
+  const label = isFinished ? 'Done' : status === 'paused' ? 'Paused' : (activityName(timerState.activityId) ?? 'Timer');
   const buttonMode = isFinished ? 'replay' : status === 'running' ? 'pause' : 'play';
 
   syncDigitSvgLayout(formatted.text, formatted.hasHours);
@@ -490,7 +499,7 @@ function bindEvents() {
     const s = Number(el.selectSeconds.value) || 0;
     const totalMs = (h * 3600 + m * 60 + s) * 1000;
     if (totalMs > 0) {
-      startTimer(totalMs, currentGoal()?.id);
+      startTimer(totalMs, currentActivity()?.id);
     } else {
       nudge(el.timerSetupPanel);
     }
@@ -506,12 +515,12 @@ function bindEvents() {
     cancelAndExit();
   });
 
-  el.dailySummary.addEventListener('click', () => showCalendar(true));
+  el.dailySummary.addEventListener('click', () => showGraph(true));
 
   document.addEventListener('visibilitychange', () => {
     syncWakeLock();
     if (document.visibilityState === 'visible') {
-      renderGoals(); // it may be another day by now
+      renderActivities(); // it may be another day by now
       refresh();
     }
   });
@@ -537,7 +546,7 @@ let resumeCheckId = null;
 let reloadPending = false;
 
 function isSafeToReload() {
-  return getActiveScreen() === 'main' && !pickersInUse && !isOverlayOpen() && !isCalendarOpen();
+  return getActiveScreen() === 'main' && !pickersInUse && !isOverlayOpen() && !isGraphOpen();
 }
 
 function reloadIfSafe() {
@@ -581,8 +590,8 @@ function registerServiceWorker() {
 }
 
 populateSelects();
-startCalendar(reloadIfSafe);
-startGoals(renderTime);
+startGraph(reloadIfSafe);
+startActivities(renderTime);
 if (timerState.status === 'paused') {
   recordElapsed(); // paused in a version that only counted at the end
   saveTimerState();

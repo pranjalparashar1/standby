@@ -103,7 +103,7 @@ body {
 }
 
 /* =========================================================
-   MAIN SCREEN: the timer's page, and the calendar under it
+   MAIN SCREEN: the timer's page, and the graph under it
    ========================================================= */
 
 .setup-view {
@@ -111,7 +111,7 @@ body {
   --edge-bottom: max(18px, calc(env(safe-area-inset-bottom, 16px) + 8px));
   width: 100%;
   height: 100dvh;
-  /* The swipe between the timer and the calendar is the browser's own scrolling */
+  /* The swipe between the timer and the graph is the browser's own scrolling */
   overflow: hidden auto;
   overscroll-behavior: none;
   scroll-snap-type: y mandatory;
@@ -122,7 +122,7 @@ body {
 }
 
 .timer-page,
-.calendar {
+.graph-page {
   position: relative;
   height: 100%;
   overflow: hidden;
@@ -223,10 +223,10 @@ body {
 }
 
 /* =========================================================
-   GOALS: the name above the time, its menu and its card
+   ACTIVITIES: the name above the time, its menu and its card
    ========================================================= */
 
-.goal-btn {
+.activity-btn {
   appearance: none;
   -webkit-appearance: none;
   border: none;
@@ -244,19 +244,19 @@ body {
   touch-action: manipulation;
   transition: opacity 160ms var(--ease-calm);
 }
-.goal-btn:active {
+.activity-btn:active {
   opacity: 0.6;
 }
-.goal-btn span {
+.activity-btn span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.goal-btn svg {
+.activity-btn svg {
   height: 18px;
   flex: none;
   color: var(--text-muted);
 }
-.setup-inner .goal-btn {
+.setup-inner .activity-btn {
   margin-bottom: -12px;
 }
 
@@ -364,7 +364,7 @@ body {
   animation: rise-in 320ms cubic-bezier(0.32, 0.72, 0, 1), view-in 200ms var(--ease-calm);
 }
 /* At the top, so the iPhone's keyboard never covers it */
-.goal-card {
+.activity-card {
   top: max(12px, calc(env(safe-area-inset-top, 0px) + 8px));
 }
 .card h2 {
@@ -393,11 +393,41 @@ body {
 .card input:focus {
   box-shadow: 0 0 0 2px var(--accent);
 }
-.card .picker-row {
+/* The anchors on the card */
+.anchors {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
-.card .picker-col {
+.anchors button {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 14px;
   background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+  font: 400 14px var(--font-ui);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.anchors b {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+}
+.anchors span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.anchors [aria-pressed='true'] {
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--text);
 }
 .card-plain {
   appearance: none;
@@ -409,7 +439,7 @@ body {
   font: 400 16px var(--font-ui);
   cursor: pointer;
 }
-.goal-btn:focus-visible,
+.activity-btn:focus-visible,
 .menu button:focus-visible,
 .card button:focus-visible,
 .card select:focus-visible {
@@ -418,243 +448,201 @@ body {
 }
 
 /* =========================================================
-   CALENDAR
+   GRAPH
    ========================================================= */
 
-.calendar {
+.graph-page {
   display: flex;
   flex-direction: column;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px calc(env(safe-area-inset-bottom, 0px) + 12px);
   -webkit-touch-callout: none;
 }
-.calendar button {
+.graph-page button {
   appearance: none;
   -webkit-appearance: none;
+  padding: 0;
   border: none;
+  background: none;
+  color: var(--text);
   touch-action: manipulation;
   cursor: pointer;
+  transition: opacity 220ms var(--ease-calm);
 }
-.calendar [hidden] {
+.graph-page button:active {
+  opacity: 0.6;
+}
+.graph-page [hidden] {
   display: none !important;
 }
 
-.cal-side {
-  flex: 1;
-  min-height: 0;
+.graph-side {
+  flex: none;
   display: flex;
   flex-direction: column;
 }
-.cal-top {
+.graph-top {
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  height: 44px;
 }
-.cal-top .goal-btn {
-  min-width: 0;
-  font-size: 22px;
-}
-.calendar .cal-icon-btn {
-  width: 44px;
+.graph-page .graph-icon-btn {
+  width: 36px;
   height: 44px;
   flex: none;
-  padding: 0;
-  background: none;
   display: grid;
   place-items: center;
   color: var(--text-muted);
 }
-.cal-top .cal-icon-btn {
-  margin-right: -10px; /* the arrow, not its tap area, ends at the margin */
+.graph-icon-btn svg {
+  width: 22px;
+  height: 22px;
 }
-.cal-icon-btn svg {
-  width: 24px;
-  height: 24px;
+#graph-back {
+  margin-left: -11px; /* the arrow, not its tap area, starts at the margin */
+}
+#graph-back.is-away {
+  visibility: hidden; /* a day is picked, and the title stays where it is */
+}
+#graph-close {
+  width: 40px;
+  margin-right: -7px;
+}
+.graph-page .graph-title {
+  height: 44px;
+  font: 600 20px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.graph-page .graph-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  margin-left: auto;
+  padding: 0 6px;
+  color: var(--text-muted);
+  font: 500 15px var(--font-ui);
+}
+.graph-switch svg {
+  width: 15px;
+  height: 15px;
 }
 
-.cal-reading {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  padding-bottom: 6%;
+@media (max-width: 350px), (orientation: landscape) and (max-width: 700px) {
+  .graph-switch svg {
+    display: none;
+  }
 }
-.cal-time {
-  margin-left: -0.04em;
-  font-size: min(25vw, 100px, 14vh);
+
+.graph-time {
+  flex: none;
+  margin: clamp(2px, 1vh, 10px) 0 clamp(4px, 1.2vh, 12px) -0.04em;
+  font-size: min(19vw, 76px, 9.4vh);
   font-weight: 500;
-  line-height: 1;
+  line-height: 1.05;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.cal-time small {
-  margin: 0 0.22em 0 0.06em;
+.graph-time small {
+  margin: 0 0.2em 0 0.05em;
   font-size: 0.42em;
   letter-spacing: 0;
   color: var(--text-muted);
 }
-.calendar .cal-amount {
-  height: 44px;
-  padding: 0;
-  background: none;
-  color: var(--text-muted);
-  font: 400 20px var(--font-ui);
-  font-variant-numeric: tabular-nums;
-}
-.cal-amount:active,
-.cal-title:active,
-.cal-icon-btn:active {
-  opacity: 0.6;
-}
 
-.cal-head {
+.graph-list {
+  max-height: 46vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.graph-list::-webkit-scrollbar {
+  display: none;
+}
+.graph-page .graph-list button {
   display: flex;
   align-items: center;
-  height: 44px;
-}
-.calendar .cal-title {
-  height: 44px;
-  padding: 0;
-  background: none;
-  color: var(--text);
-  font: 600 17px var(--font-ui);
-}
-#cal-back {
-  margin-left: -10px;
-}
-.cal-count {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--text-muted);
-  font-size: 14px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.cal-count svg {
-  width: 14px;
-  height: 14px;
-  color: var(--fill-bg);
-}
-
-.cal-body {
-  position: relative;
-}
-.cal-week,
-.cal-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 5px;
-}
-.cal-week {
-  margin-bottom: 5px;
-  color: var(--text-faint);
-  font-size: 11px;
-  font-weight: 600;
-  text-align: center;
-}
-
-/* How far a day came: nothing, the three thirds of the way, and reached */
-.s0 { background: rgba(255, 255, 255, 0.075); color: rgba(255, 255, 255, 0.8); }
-.s1 { background: #3d2a00; color: #fff; }
-.s2 { background: #6b4a00; color: #fff; }
-.s3 { background: #996a00; color: #fff; }
-.s4 { background: var(--fill-bg); color: #000; }
-.plain { background: #48484a; color: #fff; } /* time without a goal */
-
-.tile {
-  position: relative;
-  aspect-ratio: 1;
-  min-width: 0;
-  padding: 0;
-  border-radius: 9px;
-  font: 650 14px/1 var(--font-ui);
-  font-variant-numeric: tabular-nums;
-  transition: opacity 220ms var(--ease-calm), transform 160ms var(--ease-calm);
-}
-.tile:active {
-  transform: scale(0.95);
-}
-.tile:disabled {
-  opacity: 0.34;
-}
-.tile.is-today {
-  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.75);
-}
-.is-lit .tile:not(.is-picked) {
-  opacity: 0.3;
-}
-.is-lit .tile:disabled {
-  opacity: 0.12;
-}
-.tile.is-picked {
-  box-shadow: 0 0 0 1.5px #fff;
-}
-/* A day's earlier color, fading away over the new one */
-.tile .old {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-}
-.tile .old.s0 {
-  background: #131313; /* the same grey on black, but solid */
-}
-
-.cal-month,
-.cal-year {
-  transition: opacity 220ms ease, transform 320ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 320ms;
-}
-.cal-year {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template: repeat(3, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr));
-  gap: 4px 12px;
-  opacity: 0;
-  visibility: hidden;
-  transform: scale(1.25);
-}
-.is-year .cal-month {
-  opacity: 0;
-  visibility: hidden;
-  transform: scale(0.6);
-}
-.is-year .cal-year {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  transition-delay: 0s;
-}
-.calendar:not(.is-year) .cal-month {
-  transition-delay: 0s;
-}
-.calendar .cal-year button {
-  container-type: size;
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  background: none;
-  color: var(--text-muted);
-  font: 600 12px/1.2 var(--font-ui);
+  gap: 11px;
+  width: 100%;
+  height: clamp(30px, 5.1vh, 44px);
+  font: 400 17px var(--font-ui);
   text-align: left;
 }
-.cal-year button:disabled {
-  opacity: 0.4;
+.graph-list button + button {
+  box-shadow: inset 0 0.5px rgba(255, 255, 255, 0.12);
 }
-.cal-year span {
-  --cell: min(100cqw / 7, (100cqh - 17px) / 6);
-  display: grid;
-  grid-template-columns: repeat(7, var(--cell));
-  grid-auto-rows: var(--cell);
-  margin-top: 3px;
+.graph-page .graph-list .is-faint {
+  opacity: 0.34;
 }
-.cal-year i {
-  margin: 0 2px 2px 0;
-  border-radius: 2.5px;
+.graph-list i,
+.anchors i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.graph-list span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.graph-list b {
+  margin-right: 8px;
+  font-weight: 600;
+}
+.graph-list em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.graph-list [aria-pressed='true'] em {
+  color: var(--text);
+}
+
+.graph-picture {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  margin-top: clamp(8px, 1.8vh, 18px);
+  overflow: hidden;
+  touch-action: pan-y; /* up and down is the page's swipe, sideways reads the graph */
+}
+.graph-picture svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.graph-picture text {
+  fill: var(--text-faint);
+  font: 600 11px var(--font-ui);
+}
+.graph-rule {
+  stroke: rgba(255, 255, 255, 0.11);
+}
+.graph-marker {
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.graph-picture .graph-pill {
+  fill: #fff;
+}
+/* The lines appear from left to right: a black cover moves off them */
+.graph-cover {
+  fill: var(--bg);
+  transform: translateX(110%);
+}
+.is-drawing .graph-cover {
+  animation: graph-draw 900ms cubic-bezier(0.45, 0.05, 0.3, 1) both;
+}
+@keyframes graph-draw {
+  from { transform: none; }
 }
 
 /* What a held day opens */
@@ -718,7 +706,7 @@ body {
   text-align: center;
   text-align-last: center;
 }
-.calendar :focus-visible,
+.graph-page :focus-visible,
 .hold-menu:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -731,49 +719,30 @@ body {
 }
 
 @media (orientation: landscape) {
-  .calendar {
+  .graph-page {
     flex-direction: row;
     gap: 28px;
-    padding: calc(env(safe-area-inset-top, 0px) + 16px) max(24px, env(safe-area-inset-right, 24px))
-      calc(env(safe-area-inset-bottom, 0px) + 12px) max(24px, env(safe-area-inset-left, 24px));
+    padding: calc(env(safe-area-inset-top, 0px) + 12px) max(24px, env(safe-area-inset-right, 24px))
+      calc(env(safe-area-inset-bottom, 0px) + 10px) max(24px, env(safe-area-inset-left, 24px));
   }
-  .cal-side {
-    flex: 0 0 36%;
+  .graph-side {
+    flex: 0 0 42%;
     min-width: 0;
   }
-  .cal-time {
-    font-size: min(10.5vw, 24vh);
+  .graph-time {
+    margin: 0 0 4px;
+    font-size: min(8vw, 17vh);
   }
-  .cal-box {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .cal-head {
-    flex: none;
-    height: 40px;
-  }
-  .cal-body {
+  .graph-list {
     flex: 1;
     min-height: 0;
+    max-height: none;
   }
-  .cal-month {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
+  .graph-page .graph-list button {
+    height: clamp(28px, 9.5vh, 40px);
   }
-  .cal-grid {
-    flex: 1;
-    min-height: 0;
-    grid-auto-rows: minmax(0, 1fr);
-    gap: 4px 5px;
-  }
-  .tile {
-    aspect-ratio: auto;
-  }
-  .cal-year {
-    grid-template: repeat(2, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr));
+  .graph-picture {
+    margin-top: 6px;
   }
 }
 
@@ -929,7 +898,7 @@ body {
   letter-spacing: var(--label-tracking);
   text-transform: var(--label-transform);
   white-space: nowrap;
-  max-width: 100%; /* a long goal name */
+  max-width: 100%; /* a long activity name */
   overflow: hidden;
   text-overflow: ellipsis;
   margin-bottom: 4px;
@@ -1030,9 +999,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .start-btn,
-  .cal-month,
-  .cal-year,
-  .tile,
+  .graph-page button,
   .timer-stage {
     transition: none;
   }
