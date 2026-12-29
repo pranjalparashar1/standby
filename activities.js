@@ -28,6 +28,8 @@ const TICK =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>';
 const PLUS =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></svg>';
+const DOTS =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" /></svg>';
 
 export const escapeHtml = (text) =>
   String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -141,27 +143,40 @@ export function placeBy(element, box, { over = false } = {}) {
   element.style.transformOrigin = `${middle - left}px ${isUnder ? 0 : 100}%`;
 }
 
-/** The menu of activities by `opener`, with `chosen` ticked. `choose` gets the id that is tapped or made. */
-export function openActivityMenu(opener, event, chosen, choose) {
-  const row = (id, icon, name, more = '') =>
-    `<button type="button" role="menuitem" data-id="${id}"><span>${icon}</span><span>${name}</span><small>${more}</small></button>`;
+/** A row of a menu; `icon` and `more` are HTML. */
+export const menuRow = (id, icon, name, more = '') =>
+  `<button type="button" role="menuitem" data-id="${id}"><span>${icon}</span><span>${escapeHtml(name)}</span>${more}</button>`;
+
+/** A menu by `opener`. `choose` gets the id of the row that is tapped, and the event. */
+export function openMenu(opener, event, rows, choose) {
   const menu = document.createElement('div');
   menu.className = 'menu';
   menu.setAttribute('role', 'menu');
-  menu.innerHTML =
-    log.activities
-      .map((a) => row(a.id, a.id === chosen ? TICK : '', escapeHtml(a.name), a.anchors.join(' ')))
-      .join('') +
-    row(NONE, findActivity(log, chosen) ? '' : TICK, 'No activity') +
-    '<hr />' +
-    row('new', PLUS, 'New activity');
+  menu.innerHTML = rows;
+  menu.classList.toggle('is-plain', !menu.querySelector('svg')); // no room for icons
   openOverlay(menu, { opener, event });
   placeBy(menu, opener.getBoundingClientRect());
   menu.addEventListener('click', (e) => {
     const id = e.target.closest('[data-id]')?.dataset.id;
     if (!id) return;
     closeOverlay();
+    choose(id, e);
+  });
+}
+
+/**
+ * The menu of activities by `opener`, with `chosen` ticked. `choose` gets the id that is tapped or made.
+ * The dots beside a name open its card: where an activity can be added, it can be changed and deleted.
+ */
+export function openActivityMenu(opener, event, chosen, choose) {
+  const rows = log.activities.map(
+    ({ id, name, anchors }) =>
+      `<div class="menu-pair">${menuRow(id, id === chosen ? TICK : '', name, `<small>${anchors.join(' ')}</small>`)}<button type="button" role="menuitem" data-id="edit ${id}" aria-label="Change or delete ${escapeHtml(name)}">${DOTS}</button></div>`
+  );
+  rows.push(menuRow(NONE, findActivity(log, chosen) ? '' : TICK, 'No activity'), '<hr />', menuRow('new', PLUS, 'New activity'));
+  openMenu(opener, event, rows.join(''), (id, e) => {
     if (id === 'new') openActivityCard(null, e, choose);
+    else if (id.startsWith('edit ')) openActivityCard(id.slice(5), e);
     else choose(id);
   });
 }
@@ -185,7 +200,7 @@ export function openActivityCard(id, event, whenMade = () => {}) {
         `<button type="button" data-anchor="${a.id}"><i style="background:${anchorColor(a.id)}"></i><b>${a.id}</b><span>${a.name}</span></button>`
     ).join('')}</div>
     <button type="submit" class="start-btn">${activity ? 'Save' : 'Next'}</button>
-    ${activity ? '<button type="button" class="card-plain">Delete activity</button>' : ''}`;
+    ${activity ? '<button type="button" class="card-delete">Delete activity</button>' : ''}`;
   const name = card.elements.search;
   const anchorButtons = card.querySelector('.anchors');
 
@@ -218,7 +233,7 @@ export function openActivityCard(id, event, whenMade = () => {}) {
     changeLog((l) => saveActivity(l, id, words, anchors));
     if (!activity) whenMade(log.on);
   });
-  card.querySelector('.card-plain')?.addEventListener('click', ({ target }) => {
+  card.querySelector('.card-delete')?.addEventListener('click', ({ target }) => {
     if (target.dataset.armed) {
       closeOverlay();
       changeLog((l) => deleteActivity(l, id));

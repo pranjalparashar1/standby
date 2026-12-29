@@ -5,11 +5,14 @@
 import { formatCumulative, getLocalDateKey } from './timer-core.js';
 import { NONE, runsOf, seriesOf, setTime, spread, timeOn } from './activity-log.js';
 import {
+  activityName,
   changeLog,
   closeOverlay,
   escapeHtml,
+  menuRow,
   getLog,
   openActivityCard,
+  openMenu,
   openOverlay,
   optionsHtml,
   placeBy,
@@ -429,6 +432,29 @@ function onHold(element, whenHeld) {
   return () => held;
 }
 
+function showAlone(id) {
+  alone = alone === id ? null : id;
+  drawGraph();
+}
+
+/** What a row of the list opens. Returns whether there was a row. */
+function openRow(event) {
+  const row = event.target.closest('[data-id]');
+  if (!row) return false;
+  const { id } = row.dataset;
+  const name = activityName(id);
+  if (byAnchor || !name) {
+    showAlone(id);
+    return true;
+  }
+  const rows = menuRow('alone', '', alone === id ? 'Show all activities' : `Show only ${name}`) + menuRow('edit', '', 'Change or delete');
+  openMenu(row, event, rows, (action, e) => {
+    if (action === 'alone') showAlone(id);
+    else openActivityCard(id, e);
+  });
+  return true;
+}
+
 /** `onClose` runs whenever the timer's page is back. */
 export function startGraph(onClose) {
   whenClosed = onClose;
@@ -479,18 +505,10 @@ export function startGraph(onClose) {
     drawGraph(true);
   });
 
-  // The list: a tap shows one alone, a hold changes the activity
-  const rowHeld = onHold(el.list, (event) => {
-    const id = event.target.closest('[data-id]')?.dataset.id;
-    if (!id || byAnchor || id === NONE) return false;
-    openActivityCard(id, event);
-    return true;
-  });
+  // The list: a tap or a hold on an activity opens its menu, a tap on an anchor shows it alone
+  const rowHeld = onHold(el.list, (event) => openRow(event));
   el.list.addEventListener('click', (event) => {
-    const id = event.target.closest('[data-id]')?.dataset.id;
-    if (!id || rowHeld()) return;
-    alone = alone === id ? null : id;
-    drawGraph();
+    if (!rowHeld()) openRow(event);
   });
 
   // The graph: a tap picks a day, a sideways drag reads day after day, a hold corrects one
