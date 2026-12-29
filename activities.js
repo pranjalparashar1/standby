@@ -9,6 +9,7 @@ import {
   LOG_KEY,
   NAME_LENGTH,
   NONE,
+  activityColor,
   addTime,
   anchorColor,
   dayTotal,
@@ -86,6 +87,8 @@ export function changeLog(change) {
 export const getLog = () => log;
 export const currentActivity = () => findActivity(log, log.on);
 export const activityName = (id) => findActivity(log, id)?.name ?? null;
+/** The color of an activity, or null without one. */
+export const colorOf = (id) => (findActivity(log, id) ? activityColor(log, id) : null);
 export const todayTotalMs = () => dayTotal(log, getLocalDateKey());
 export const logTime = (id, ms, endedAtMs) => changeLog((l) => addTime(l, id, ms, endedAtMs));
 export const isOverlayOpen = () => overlay !== null;

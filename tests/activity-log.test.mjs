@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  COLORS,
   activityColor,
   addTime,
   dayTotal,
@@ -147,4 +148,15 @@ test('1.16.0: names beside the lines keep apart, in order, inside the graph', ()
   assert.deepEqual(spread([50, 20, 52, 51], 15, 0, 200), [50, 20, 80, 65]);
   assert.deepEqual(spread([98, 99, 100], 15, 0, 100), [70, 85, 100]);
   assert.deepEqual(spread([], 15, 0, 100), []);
+});
+
+test("1.17.0: every activity's color carries the timer's black digits", () => {
+  const light = (hex) =>
+    [1, 3, 5]
+      .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  for (const color of Object.values(COLORS).flat()) {
+    assert.ok((light(color) + 0.05) / 0.05 >= 4.5, `${color} is too dark`);
+  }
 });
