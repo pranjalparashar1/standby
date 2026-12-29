@@ -46,7 +46,7 @@ let lastLayoutKey = '';
 let lastDigitsText = '';
 let lastLabelText = '';
 let lastButtonMode = '';
-let lastColor = null;
+let lastColors = '';
 let isChoosingLength = false;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -259,7 +259,10 @@ function togglePauseOrReplay() {
 // What has been counted stays with the activity it was for; the rest goes to the new one
 function swapActivity(activityId) {
   recordElapsed();
-  timerState = { ...timerState, activityId };
+  const parts = [...earlierParts()];
+  const elapsedMs = timerState.durationMs - getRemainingMs(timerState);
+  if (elapsedMs > (parts.at(-1)?.[1] ?? 0)) parts.push([timerState.activityId, elapsedMs]);
+  timerState = { ...timerState, activityId, parts };
   saveTimerState();
   useActivity(activityId);
   refresh();
@@ -353,17 +356,36 @@ function syncFill() {
 }
 
 // The fill takes the activity's color. StandBy's own yellow keeps the shades picked for it in
-// styles.css, also for a timer without an activity.
-function syncColor(color) {
-  if (color === lastColor) return;
-  lastColor = color;
-  const own = !color || color === STANDBY_YELLOW;
-  const darker = (percent) => (own ? '' : `color-mix(in srgb, ${color}, #000 ${percent}%)`);
+// styles.css, also for a timer without an activity. After a change of activity, what was counted
+// before it keeps its own color.
+function syncColor() {
+  const { activityId, durationMs } = timerState;
+  const bands = [...earlierParts(), [activityId, durationMs]].map(([id, endMs]) => [colorOf(id) ?? STANDBY_YELLOW, endMs]);
+  const side = window.matchMedia('(orientation: landscape)').matches ? 'right' : 'top';
+  const key = JSON.stringify([bands, side]);
+  if (key === lastColors) return;
+  lastColors = key;
+
+  let startMs = 0;
+  const stops = bands.map(([color, endMs]) => {
+    const stop = `${color} ${(startMs / durationMs) * 100}% ${(endMs / durationMs) * 100}%`;
+    startMs = endMs;
+    return stop;
+  });
+  const isPlain = new Set(bands.map(([color]) => color)).size === 1;
+  const [[color]] = bands;
+  const own = isPlain && color === STANDBY_YELLOW;
+  // Over several colors, the buttons and the label are a shade of whichever is under them
+  const darker = (percent) =>
+    own ? '' : isPlain ? `color-mix(in srgb, ${color}, #000 ${percent}%)` : `rgba(0, 0, 0, ${percent / 100})`;
   const { style } = el.standbyView;
-  style.setProperty('--fill-bg', own ? '' : color);
+  style.setProperty('--fill-bg', own ? '' : isPlain ? color : `linear-gradient(to ${side}, ${stops.join(', ')})`);
   style.setProperty('--btn-fill-bg', darker(28));
   style.setProperty('--fill-label', darker(52));
 }
+
+/** What was counted for other activities before the one now: [activityId, where it ended in ms]. */
+const earlierParts = () => (Array.isArray(timerState.parts) ? timerState.parts : []);
 
 // =========================================================
 // DIGITS (updated once a second, on the second)
@@ -418,7 +440,7 @@ function render(nowMs) {
   const buttonMode = isFinished ? 'replay' : status === 'running' ? 'pause' : 'play';
 
   syncDigitSvgLayout(formatted.text, formatted.hasHours);
-  syncColor(colorOf(timerState.activityId));
+  syncColor();
 
   if (formatted.text !== lastDigitsText) {
     lastDigitsText = formatted.text;
