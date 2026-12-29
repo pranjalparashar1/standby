@@ -91,6 +91,8 @@ export const activityName = (id) => findActivity(log, id)?.name ?? null;
 export const colorOf = (id) => (findActivity(log, id) ? activityColor(log, id) : null);
 export const todayTotalMs = () => dayTotal(log, getLocalDateKey());
 export const logTime = (id, ms, endedAtMs) => changeLog((l) => addTime(l, id, ms, endedAtMs));
+/** What the next timer counts for. */
+export const useActivity = (id) => changeLog((l) => (l.on = id));
 export const isOverlayOpen = () => overlay !== null;
 
 export function renderActivities() {
@@ -139,7 +141,8 @@ export function placeBy(element, box, { over = false } = {}) {
   element.style.transformOrigin = `${middle - left}px ${isUnder ? 0 : 100}%`;
 }
 
-function openActivityMenu(event) {
+/** The menu of activities by `opener`, with `chosen` ticked. `choose` gets the id that is tapped or made. */
+export function openActivityMenu(opener, event, chosen, choose) {
   const row = (id, icon, name, more = '') =>
     `<button type="button" role="menuitem" data-id="${id}"><span>${icon}</span><span>${name}</span><small>${more}</small></button>`;
   const menu = document.createElement('div');
@@ -147,24 +150,24 @@ function openActivityMenu(event) {
   menu.setAttribute('role', 'menu');
   menu.innerHTML =
     log.activities
-      .map((a) => row(a.id, a.id === log.on ? TICK : '', escapeHtml(a.name), a.anchors.join(' ')))
+      .map((a) => row(a.id, a.id === chosen ? TICK : '', escapeHtml(a.name), a.anchors.join(' ')))
       .join('') +
-    row(NONE, currentActivity() ? '' : TICK, 'No activity') +
+    row(NONE, findActivity(log, chosen) ? '' : TICK, 'No activity') +
     '<hr />' +
     row('new', PLUS, 'New activity');
-  openOverlay(menu, { opener: button, event });
-  placeBy(menu, button.getBoundingClientRect());
+  openOverlay(menu, { opener, event });
+  placeBy(menu, opener.getBoundingClientRect());
   menu.addEventListener('click', (e) => {
     const id = e.target.closest('[data-id]')?.dataset.id;
     if (!id) return;
     closeOverlay();
-    if (id === 'new') openActivityCard(null, e);
-    else changeLog((l) => (l.on = id));
+    if (id === 'new') openActivityCard(null, e, choose);
+    else choose(id);
   });
 }
 
-/** The card for a new activity (null) or the one with this id. */
-export function openActivityCard(id, event) {
+/** The card for a new activity (null) or the one with this id. `whenMade` gets the id of a new one. */
+export function openActivityCard(id, event, whenMade = () => {}) {
   const activity = findActivity(log, id);
   let anchors = [...(activity?.anchors ?? [])]; // in the order they were tapped: the first gives the color
   const card = document.createElement('form');
@@ -202,6 +205,7 @@ export function openActivityCard(id, event) {
     }
     closeOverlay();
     changeLog((l) => saveActivity(l, id, words, anchors));
+    if (!activity) whenMade(log.on);
   });
   card.querySelector('.card-plain')?.addEventListener('click', ({ target }) => {
     if (target.dataset.armed) {
@@ -241,7 +245,7 @@ export function nudge(element) {
 export function startActivities(onChange) {
   whenChanged = onChange;
   button.addEventListener('click', (event) => {
-    if (log.activities.length) openActivityMenu(event);
+    if (log.activities.length) openActivityMenu(button, event, log.on, useActivity);
     else openActivityCard(null, event);
   });
   // Only a press that began on the veil closes, not the end of a hold that brought it up
