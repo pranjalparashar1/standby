@@ -20,7 +20,7 @@ const study = () => readLog({ activities: [{ id: 'a', name: 'Study', anchors: ['
 
 test("1.13.0: the total saved by earlier versions becomes that day's time without an activity", () => {
   const log = logFromDaily({ date: '2026-12-29', totalMs: 42 * MIN });
-  assert.deepEqual(log, { activities: [], on: 'none', days: { '2026-12-29': { none: 42 * MIN } } });
+  assert.deepEqual(log, { activities: [], on: 'none', days: { '2026-12-29': { none: 42 * MIN } }, runs: [] });
   assert.deepEqual(logFromDaily(null).days, {});
   assert.deepEqual(logFromDaily({ date: '2026-12-29', totalMs: 0 }).days, {});
 });
@@ -57,6 +57,7 @@ test('1.15.0: goals from 1.14.0 become activities, with all of their time', () =
     activities: [{ id: 'a', name: 'Study', anchors: [] }, { id: 'b', name: 'Guitar', anchors: [] }],
     on: 'b',
     days: { '2026-12-28': { a: HOUR, b: MIN, none: 2 * MIN } },
+    runs: [],
   });
   assert.deepEqual(readLog(JSON.parse(JSON.stringify(log))), log);
 });
@@ -127,4 +128,16 @@ test('1.15.0: correcting a day to nothing takes the time off it', () => {
   assert.equal(timeOn(log, 'a', '2026-12-29'), HOUR);
   setTime(log, 'a', '2026-12-29', 0);
   assert.deepEqual(log.days['2026-12-29'], {});
+});
+
+test('1.15.1: when the timer ran is kept, in one piece over midnight, and survives a save', () => {
+  const log = study();
+  const end = new Date(2026, 11, 30, 0, 20).getTime();
+  addTime(log, 'a', 30 * MIN, end);
+  addTime(log, 'a', 300, end + HOUR); // under half a second counts for the day but isn't a run
+  assert.deepEqual(log.runs, [[end / 1000 - 1800, 1800, 'a']]);
+  const again = readLog({ ...JSON.parse(JSON.stringify(log)), runs: [...log.runs, null, ['x', 1, 'a']] });
+  assert.deepEqual(again.runs, log.runs);
+  deleteActivity(again, 'a');
+  assert.equal(again.runs[0][2], 'none');
 });
