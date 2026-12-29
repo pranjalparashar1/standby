@@ -3,13 +3,16 @@
  * Each day by itself, where a line breaks on a day without any time, or as running totals. Drag along it to read a day, hold a day to correct it.
  */
 import { formatCumulative, getLocalDateKey } from './timer-core.js';
-import { NONE, runsOf, seriesOf, setTime, spread, timeOn } from './activity-log.js';
+import { NONE, activityColor, moveTime, runsOf, seriesOf, setTime, spread, timeOn } from './activity-log.js';
 import {
+  CHEVRONS,
+  PLUS,
   activityName,
   changeLog,
   closeOverlay,
   escapeHtml,
   menuRow,
+  nudge,
   getLog,
   openActivityCard,
   openMenu,
@@ -315,7 +318,8 @@ function pick(position) {
 // CORRECTING A DAY
 // =========================================================
 
-const dayWords = (key) => new Date(`${key}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+const NONE_NAME = 'No activity set';
+const dayWords = (key, month = 'long') => new Date(`${key}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month });
 
 function openHoldMenu(position, x, y) {
   const key = readPeriod().dates[position];
@@ -333,7 +337,7 @@ function openHoldMenu(position, x, y) {
 function openDayCard(key, event) {
   const log = getLog();
   const rows = log.activities.map(({ id, name }) => ({ id, name }));
-  if (timeOn(log, NONE, key) > 0) rows.push({ id: NONE, name: 'No activity set' });
+  if (timeOn(log, NONE, key) > 0) rows.push({ id: NONE, name: NONE_NAME });
   const card = document.createElement('form');
   card.className = 'card day-card';
   const minutesOf = (id) => Math.floor(timeOn(log, id, key) / MINUTE);
@@ -355,6 +359,103 @@ function openDayCard(key, event) {
         if (minutes !== Math.floor(timeOn(l, id, key) / MINUTE)) setTime(l, id, key, minutes * MINUTE);
       });
     });
+  });
+  openOverlay(card, { dim: true, event });
+}
+
+// =========================================================
+// MOVING TIME TO ANOTHER ACTIVITY
+// =========================================================
+
+/** The card that gives time spent on `from` to another activity: a day's, a part of it, or all on screen. */
+function openMoveCard(from, event, { to = null, chosenDay = null, minutes = null } = {}) {
+  const log = getLog();
+  const { dates } = readPeriod();
+  const days = dates.filter((date) => timeOn(log, from, date) > 0).reverse();
+  if (!days.length) return;
+  const timeIn = (list) => sum(list.map((date) => timeOn(log, from, date)));
+  const words = (ms) => (ms < MINUTE ? 'under a minute' : formatCumulative(ms));
+  const targets = [...log.activities.map(({ id, name }) => ({ id, name })), { id: NONE, name: NONE_NAME }].filter(
+    ({ id }) => id !== from && (id !== NONE || log.activities.length)
+  );
+  let target = to ?? (targets.length === 1 ? targets[0].id : null);
+  const pickedDay = picked === null || isYear ? null : dates[picked];
+  const first = chosenDay ?? (days.includes(pickedDay) ? pickedDay : days[0]);
+
+  const card = document.createElement('form');
+  card.className = 'card day-card move-card';
+  card.setAttribute('aria-label', 'Move time');
+  const all = `All of ${isYear ? year : monthName(month)}`;
+  const option = (value, name, ms) => `<option value="${value}"${value === first ? ' selected' : ''}>${name} · ${words(ms)}</option>`;
+  card.innerHTML = `<h2>${escapeHtml(activityName(from) ?? NONE_NAME)}</h2>
+    <label class="move-day"${days.length > 1 ? '' : ' hidden'}><select name="day" aria-label="Which day">${days.length > 1 ? option('all', all, timeIn(days)) : ''}${days
+      .map((date) => option(date, dayWords(date), timeIn([date])))
+      .join('')}</select>${CHEVRONS}</label>
+    <div class="day-row"><span></span>
+      <label><select name="h" aria-label="Hours"></select>hr</label>
+      <label><select name="m" aria-label="Minutes"></select>min</label></div>
+    <div class="anchors move-to" role="group" aria-label="Move to">${targets
+      .map(
+        ({ id, name }) =>
+          `<button type="button" data-to="${id}"><i style="background:${activityColor(log, id)}"></i><span>${escapeHtml(name)}</span></button>`
+      )
+      .join('')}<button type="button" data-to="new">${PLUS}<span>New activity</span></button></div>
+    <button type="submit" class="start-btn"></button>`;
+  const { day, h, m } = card.elements;
+  const amountRow = card.querySelector('.day-row');
+
+  const daysChosen = () => (day.value === 'all' ? days : [day.value]);
+  /** What is to move, in ms; all there is when the time shown was left alone. */
+  const amount = () => {
+    const has = timeIn(daysChosen());
+    const set = (Number(h.value) * 60 + Number(m.value)) * MINUTE;
+    return amountRow.hidden || set >= Math.floor(has / MINUTE) * MINUTE ? has : set;
+  };
+  const showAmount = (wanted) => {
+    const most = Math.floor(timeIn(daysChosen()) / MINUTE);
+    const shown = Math.min(most, wanted ?? most);
+    amountRow.hidden = day.value === 'all' || most < 1;
+    amountRow.firstElementChild.textContent = days.length > 1 ? 'Time to move' : dayWords(days[0], 'short');
+    h.innerHTML = optionsHtml(range(Math.floor(most / 60) + 1), Math.floor(shown / 60));
+    m.innerHTML = optionsHtml(range(most < 60 ? most + 1 : 60), shown % 60);
+  };
+  const show = () => {
+    card.querySelectorAll('[data-to]').forEach((one) => {
+      if (one.dataset.to !== 'new') one.setAttribute('aria-pressed', String(one.dataset.to === target));
+    });
+    const name = targets.find(({ id }) => id === target)?.name;
+    card.querySelector('[type="submit"]').textContent = name ? `Move ${words(amount())} to ${name}` : `Move ${words(amount())}`;
+  };
+  showAmount(minutes);
+  show();
+
+  day.addEventListener('change', () => showAmount());
+  card.addEventListener('change', show);
+  card.querySelector('.move-to').addEventListener('click', (e) => {
+    const id = e.target.closest('[data-to]')?.dataset.to;
+    if (!id) return;
+    if (id === 'new') {
+      const { on } = log;
+      const kept = { chosenDay: day.value, minutes: Number(h.value) * 60 + Number(m.value) };
+      openActivityCard(null, e, (made) => {
+        if (on !== NONE) changeLog((l) => (l.on = on)); // made for time gone by, not for the next timer
+        openMoveCard(from, e, { ...kept, to: made });
+      });
+      return;
+    }
+    target = id;
+    show();
+  });
+  card.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const ms = amount();
+    if (!target || !(ms > 0)) {
+      nudge(target ? amountRow : card.querySelector('.move-to'));
+      return;
+    }
+    const list = daysChosen();
+    closeOverlay();
+    changeLog((l) => moveTime(l, list, from, target, ms));
   });
   openOverlay(card, { dim: true, event });
 }
@@ -442,14 +543,19 @@ function openRow(event) {
   const row = event.target.closest('[data-id]');
   if (!row) return false;
   const { id } = row.dataset;
-  const name = activityName(id);
-  if (byAnchor || !name) {
+  const hasTime = readPeriod().dates.some((date) => timeOn(getLog(), id, date) > 0);
+  if (byAnchor && !(id === NONE && hasTime)) {
     showAlone(id);
     return true;
   }
-  const rows = menuRow('alone', '', alone === id ? 'Show all activities' : `Show only ${name}`) + menuRow('edit', '', 'Change or delete');
+  const name = activityName(id);
+  const rows =
+    (hasTime ? menuRow('move', '', name ? 'Move time to another activity' : 'Move time to an activity') : '') +
+    menuRow('alone', '', alone === id ? 'Show all' : `Show only ${name ?? 'this'}`) +
+    (name ? menuRow('edit', '', 'Change or delete') : '');
   openMenu(row, event, rows, (action, e) => {
     if (action === 'alone') showAlone(id);
+    else if (action === 'move') openMoveCard(id, e);
     else openActivityCard(id, e);
   });
   return true;

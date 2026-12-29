@@ -136,6 +136,30 @@ export function setTime(log, id, date, ms) {
   else delete day[id];
 }
 
+/**
+ * Give time spent on `from` to `to`: `ms` of it, or all, from the last of `dates` backwards. The day
+ * totals never change. The stretches of a day follow when all of it moves; for a part, nobody knows
+ * which of them are meant, so they stay.
+ */
+export function moveTime(log, dates, from, to, ms = Infinity) {
+  const emptied = new Set();
+  let left = ms;
+  for (const date of [...dates].sort().reverse()) {
+    const has = timeOn(log, from, date);
+    const part = Math.min(left, has);
+    if (from === to || !(part > 0)) continue;
+    addTo(log, date, to, part);
+    setTime(log, from, date, has - part);
+    left -= part;
+    if (part === has) emptied.add(date);
+  }
+  const dayAt = (seconds) => getLocalDateKey(new Date(seconds * 1000));
+  for (const run of log.runs) {
+    const [start, length, id] = run;
+    if (id === from && emptied.has(dayAt(start)) && emptied.has(dayAt(start + length - 1))) run[2] = to;
+  }
+}
+
 export const anchorColor = (id) => COLORS[id]?.[0] ?? NONE_COLOR;
 
 /** An activity's color comes from its first anchor. */
