@@ -2,13 +2,13 @@
 
 What was taken out of StandBy, so that it can be found and brought back. No code is kept here: the pull requests show each line, and the commit named in each entry is the last one with the feature. Add an entry, newest first, in the pull request that removes something. Looks removed earlier (Night, Retro, Glass and Liquid) are under "Look" in `PROGRESS.md`, and the counter's goal is in its Changelog at `v1.6.0`.
 
-## The timer's own page, `Today` and the swipe up
+## The month as the first screen, with the timer growing out of today
 
-- **What it was.** StandBy opened on a page with the activity's name, three pickers (hours, minutes, seconds), Start and `Today · 1h 56m`. A swipe up or a tap on `Today` went to the graph under it, and a small timer went back.
-- **How it worked.** Two pages in one vertical scroller with `scroll-snap`; `showGraph` in `graph.js` moved between them. The pickers went back to 0 after every timer.
-- **Why it went.** In the design the owner chose whole on 2026-12-29, the month is the first screen and a timer grows out of today. The three pickers live on behind "Another length…". Today's total is on its tile, a tap away.
-- **Built in.** Before v1.0.1 (the pickers), #46 (v1.15.0, the page under it).
-- **Removed in.** The pull request of v1.26.0. Last version with it: v1.25.0.
+- **What it was.** StandBy opened on the calendar. A bar under it had the activity with its color, how long (the phone's own list, 1 minute to 3 hours, and "Another length…"), and Start in the activity's color. Start made the timer grow out of today's tile, and the cross shrank it back into today.
+- **How it worked.** `syncView` in `app.js` with `showToday` and `placeOfToday` in `graph.js`, and `zoom` in `day.js`, which is still what opens a day.
+- **Why it went.** The timer's own page was gone with it, and the owner wanted that home screen back: "I can't go back to where the home screen was."
+- **Built in.** #66 (v1.26.0).
+- **Removed in.** The pull request of v1.28.0. Last version with it: v1.27.0, commit `1d0d7d8`.
 
 ## The card with every activity's time on a day
 
