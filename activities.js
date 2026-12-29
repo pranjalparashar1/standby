@@ -175,14 +175,15 @@ export function openActivityCard(id, event, whenMade = () => {}) {
   card.setAttribute('aria-label', activity ? 'Change activity' : 'New activity');
   card.innerHTML = `
     <h2>${activity ? 'Change activity' : 'New activity'}</h2>
-    <input name="name" aria-label="Name" placeholder="Name" maxlength="${NAME_LENGTH}" autocomplete="off" enterkeyhint="done" value="${escapeHtml(activity?.name ?? '')}" />
+    <!-- Named search: Safari offers contacts for a field called "Name", whatever autocomplete says -->
+    <input name="search" aria-label="Name" placeholder="Name" maxlength="${NAME_LENGTH}" autocomplete="off" autocorrect="on" autocapitalize="sentences" spellcheck="true" enterkeyhint="done" value="${escapeHtml(activity?.name ?? '')}" />
     <div class="anchors" role="group" aria-label="Anchors">${ANCHORS.map(
       (a) =>
         `<button type="button" data-anchor="${a.id}"><i style="background:${anchorColor(a.id)}"></i><b>${a.id}</b><span>${a.name}</span></button>`
     ).join('')}</div>
     <button type="submit" class="start-btn">${activity ? 'Save' : 'Add activity'}</button>
     ${activity ? '<button type="button" class="card-plain">Delete activity</button>' : ''}`;
-  const { name } = card.elements;
+  const name = card.elements.search;
 
   const showAnchors = () =>
     card.querySelectorAll('[data-anchor]').forEach((one) => {
