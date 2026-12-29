@@ -166,7 +166,10 @@ export function openActivityMenu(opener, event, chosen, choose) {
   });
 }
 
-/** The card for a new activity (null) or the one with this id. `whenMade` gets the id of a new one. */
+/**
+ * The card for a new activity (null) or the one with this id. `whenMade` gets the id of a new one.
+ * A new one is named first; the anchors come after that, on the same card.
+ */
 export function openActivityCard(id, event, whenMade = () => {}) {
   const activity = findActivity(log, id);
   let anchors = [...(activity?.anchors ?? [])]; // in the order they were tapped: the first gives the color
@@ -176,21 +179,22 @@ export function openActivityCard(id, event, whenMade = () => {}) {
   card.innerHTML = `
     <h2>${activity ? 'Change activity' : 'New activity'}</h2>
     <!-- Named search: Safari offers contacts for a field called "Name", whatever autocomplete says -->
-    <input name="search" aria-label="Name" placeholder="Name" maxlength="${NAME_LENGTH}" autocomplete="off" autocorrect="on" autocapitalize="sentences" spellcheck="true" enterkeyhint="done" value="${escapeHtml(activity?.name ?? '')}" />
-    <div class="anchors" role="group" aria-label="Anchors">${ANCHORS.map(
+    <input name="search" aria-label="Name" placeholder="Name" maxlength="${NAME_LENGTH}" autocomplete="off" autocorrect="on" autocapitalize="sentences" spellcheck="true" enterkeyhint="${activity ? 'done' : 'next'}" value="${escapeHtml(activity?.name ?? '')}" />
+    <div class="anchors" role="group"${activity ? '' : ' hidden'} aria-label="Anchors">${ANCHORS.map(
       (a) =>
         `<button type="button" data-anchor="${a.id}"><i style="background:${anchorColor(a.id)}"></i><b>${a.id}</b><span>${a.name}</span></button>`
     ).join('')}</div>
-    <button type="submit" class="start-btn">${activity ? 'Save' : 'Add activity'}</button>
+    <button type="submit" class="start-btn">${activity ? 'Save' : 'Next'}</button>
     ${activity ? '<button type="button" class="card-plain">Delete activity</button>' : ''}`;
   const name = card.elements.search;
+  const anchorButtons = card.querySelector('.anchors');
 
   const showAnchors = () =>
     card.querySelectorAll('[data-anchor]').forEach((one) => {
       one.setAttribute('aria-pressed', String(anchors.includes(one.dataset.anchor)));
     });
   showAnchors();
-  card.querySelector('.anchors').addEventListener('click', (e) => {
+  anchorButtons.addEventListener('click', (e) => {
     const anchor = e.target.closest('[data-anchor]')?.dataset.anchor;
     if (!anchor) return;
     anchors = anchors.includes(anchor) ? anchors.filter((one) => one !== anchor) : [...anchors, anchor];
@@ -202,6 +206,12 @@ export function openActivityCard(id, event, whenMade = () => {}) {
     if (!words) {
       nudge(name);
       name.focus({ preventScroll: true });
+      return;
+    }
+    if (anchorButtons.hidden) {
+      anchorButtons.hidden = false;
+      card.querySelector('[type="submit"]').textContent = 'Add activity';
+      name.blur(); // puts the keyboard away
       return;
     }
     closeOverlay();
