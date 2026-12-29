@@ -27,7 +27,8 @@ const TIGHT_BAND = 40;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const page = document.getElementById('setup-view');
-let day = null; // the open day: { key, element, placeOf }
+let day = null; // the open day: { key, element, placeOf, whenClosed }
+let pull = null; // the border being pulled
 
 const nameOf = (id) => activityName(id) ?? NOT_SORTED;
 const words = (ms) => (ms < MINUTE ? 'under a minute' : formatCumulative(ms));
@@ -85,11 +86,11 @@ export function openDay(key, placeOf, whenClosed = () => {}) {
   element.querySelector('.day-back').addEventListener('click', closeDay);
   element.querySelector('.day-add').addEventListener('click', (event) => openTimeCard(event, null));
   element.querySelector('.bands').addEventListener('click', (event) => {
-    const id = event.target.closest('.band')?.dataset.id;
-    if (id) openTimeCard(event, id);
+    if (event.target.closest('.band button')) openTimeCard(event, event.target.closest('.band').dataset.id);
   });
+  startPulling(element.querySelector('.bands'));
   drawDay();
-  zoom(element, placeOf(), true, '.day-head, .band > *, .day-empty');
+  zoom(element, placeOf(), true, '.day-head, .band span, .band em, .grip, .day-empty');
 }
 
 function closeDay() {
@@ -99,12 +100,13 @@ function closeDay() {
   page.inert = false;
   element.inert = true;
   whenClosed();
-  zoom(element, placeOf(), false, '.day-head, .band > *, .day-empty').then(() => element.remove());
+  zoom(element, placeOf(), false, '.day-head, .band span, .band em, .grip, .day-empty').then(() => element.remove());
 }
 
 /** Draws the open day again, after the log or the screen changed. */
 export function drawDay() {
   if (!day) return;
+  pull = null;
   const log = getLog();
   const pile = pileOf(log, [day.key], false).reverse(); // from the top down
   day.element.querySelector('.graph-time').innerHTML = largeTime(dayTotal(log, day.key));
@@ -112,12 +114,59 @@ export function drawDay() {
   const least = Math.max(TIGHT_BAND, Math.min(BAND, Math.floor(bands.clientHeight / pile.length)));
   bands.innerHTML = pile.length
     ? pile
-        .map(
-          ({ id, ms, color }) =>
-            `<button type="button" class="band${id === NONE ? ' is-loose' : ''}" data-id="${id}" style="flex:${ms / MINUTE} 0 ${least}px;background-color:${color}"><span>${escapeHtml(nameOf(id))}</span><em>${words(ms)}</em></button>`
-        )
+        .map(({ id, ms, color }, i) => {
+          const canPull = i > 0 && ms + pile[i - 1].ms >= 2 * MINUTE;
+          return `<div class="band${id === NONE ? ' is-loose' : ''}" data-id="${id}" style="flex:${ms / MINUTE} 0 ${least}px;background-color:${color}"><button type="button"><span>${escapeHtml(nameOf(id))}</span><em>${words(ms)}</em></button>${canPull ? '<i class="grip"></i>' : ''}</div>`;
+        })
         .join('')
     : '<p class="day-empty">Nothing timed on this day</p>';
+}
+
+// =========================================================
+// PULLING THE BORDER BETWEEN TWO ACTIVITIES
+// =========================================================
+
+/** Pulling a grip gives minutes of one activity to the next; the day's total stays. */
+function startPulling(bands) {
+  bands.addEventListener('pointerdown', (event) => {
+    if (pull || !event.target.closest('.grip')) return;
+    const below = event.target.closest('.band');
+    const above = below.previousElementSibling;
+    const log = getLog();
+    const timeOf = (band) => timeOn(log, band.dataset.id, day.key);
+    const both = timeOf(above) + timeOf(below);
+    const least = 2 * parseFloat(below.style.flexBasis);
+    const perPx = both / Math.max(1, above.offsetHeight + below.offsetHeight - least);
+    // To the minute where a finger can be that exact, otherwise to five
+    const step = perPx < MINUTE / 2 || both < 10 * MINUTE ? MINUTE : 5 * MINUTE;
+    pull = { pointerId: event.pointerId, y: event.clientY, above, below, both, had: timeOf(above), has: timeOf(above), perPx, step };
+    bands.setPointerCapture(event.pointerId);
+  });
+  bands.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== pull?.pointerId) return;
+    const { y, above, below, both, had, perPx, step } = pull;
+    const keep = (ms) => Math.max(step, Math.min(both - step, ms));
+    const ms = keep(had + (event.clientY - y) * perPx); // the border stays under the finger
+    pull.has = Math.abs(event.clientY - y) < 3 ? had : keep(Math.round(ms / step) * step);
+    const show = (band, exact, rounded) => {
+      band.style.flexGrow = exact / MINUTE;
+      band.querySelector('em').textContent = words(rounded);
+    };
+    show(above, ms, pull.has);
+    show(below, both - ms, both - pull.has);
+  });
+  bands.addEventListener('pointerup', (event) => {
+    if (event.pointerId !== pull?.pointerId) return;
+    const [above, below] = [pull.above.dataset.id, pull.below.dataset.id];
+    const ms = pull.has - pull.had;
+    const { key } = day;
+    if (ms === 0) drawDay();
+    else if (ms > 0) changeWithUndo(`${words(ms)} moved to ${nameOf(above)}.`, (l) => moveTime(l, [key], below, above, ms));
+    else changeWithUndo(`${words(-ms)} moved to ${nameOf(below)}.`, (l) => moveTime(l, [key], above, below, -ms));
+  });
+  bands.addEventListener('pointercancel', (event) => {
+    if (event.pointerId === pull?.pointerId) drawDay(); // the phone took the finger over: nothing moves
+  });
 }
 
 // =========================================================
