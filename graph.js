@@ -7,6 +7,7 @@ import { NONE, activityColor, moveTime, runsOf, seriesOf, setTime, spread, timeO
 import {
   CHEVRONS,
   PLUS,
+  TICK,
   activityName,
   changeLog,
   closeOverlay,
@@ -245,10 +246,11 @@ function totalsSvg(period, w, h) {
   return `${rulesSvg(max / HOUR, y, width)}${marker}${lines}${coverSvg(w, base)}<g class="graph-ends">${dots}${names}</g>${datesSvg(dates.length, dateAt, h)}`;
 }
 
+const singleName = () => (isYear ? 'Each week' : 'Each day');
 const sayBoth = (words, action) => `${words}, ${action}`;
 
 function titleText() {
-  if (picked === null) return isYear ? year : monthName(month);
+  if (picked === null) return isYear ? String(year) : monthName(month);
   if (totals && picked > 0) {
     return isYear ? `Jan to ${monthName(picked, 'short')}` : `1 to ${picked + 1} ${monthName(month, 'short')}`;
   }
@@ -272,12 +274,13 @@ export function drawGraph(play = false) {
   const now = new Date();
   const isLatest = isYear ? year >= now.getFullYear() : dates.at(-1) >= getLocalDateKey(now);
   el.title.textContent = titleText();
+  el.by.textContent = byAnchor ? 'Anchors' : 'Activities';
   el.title.setAttribute('aria-expanded', String(isYear));
   el.back.classList.toggle('is-away', picked !== null);
   el.next.hidden = picked !== null || isLatest;
-  el.by.textContent = byAnchor ? 'Anchors' : 'Activities';
-  const single = isYear ? 'Each week' : 'Each day';
-  el.kind.textContent = totals ? 'Running totals' : single;
+  // Once the arrows are in place: a long name on a small phone on its side
+  if (el.title.scrollWidth > el.title.clientWidth) el.title.textContent = titleText().replace(monthName(month), monthName(month, 'short'));
+  el.kind.textContent = totals ? 'Running totals' : singleName();
   // What each button does, for a screen reader; on screen its place and symbol say it
   const unit = isYear ? 'year' : 'month';
   el.back.setAttribute('aria-label', `Previous ${unit}`);
@@ -285,11 +288,6 @@ export function drawGraph(play = false) {
   el.title.setAttribute(
     'aria-label',
     sayBoth(el.title.textContent, picked !== null ? `back to the whole ${unit}` : isYear ? 'show one month' : 'show the year')
-  );
-  el.by.parentElement.setAttribute('aria-label', sayBoth(el.by.textContent, byAnchor ? 'show activities' : 'show anchors'));
-  el.kind.parentElement.setAttribute(
-    'aria-label',
-    sayBoth(el.kind.textContent, `show ${(totals ? single : 'running totals').toLowerCase()}`)
   );
 
   el.list.innerHTML = list
@@ -533,6 +531,21 @@ function onHold(element, whenHeld) {
   return () => held;
 }
 
+/** A tap on `label` opens a menu of two names, with the one in use ticked. `isSecond` says which that is. */
+function openChoice(label, names, isSecond, choose) {
+  const opener = label.parentElement;
+  opener.addEventListener('click', (event) => {
+    const [first, second] = names();
+    const tickIf = (isOn) => (isOn ? TICK : '');
+    openMenu(opener, event, menuRow('1', tickIf(!isSecond()), first) + menuRow('2', tickIf(isSecond()), second), (id) => {
+      if ((id === '2') === isSecond()) return;
+      choose(id === '2');
+      saveView();
+      drawGraph(true);
+    });
+  });
+}
+
 function showAlone(id) {
   alone = alone === id ? null : id;
   drawGraph();
@@ -599,17 +612,11 @@ export function startGraph(onClose) {
     isYear = !isYear;
     drawGraph(true);
   });
-  el.by.parentElement.addEventListener('click', () => {
-    byAnchor = !byAnchor;
+  openChoice(el.by, () => ['Activities', 'Anchors'], () => byAnchor, (second) => {
+    byAnchor = second;
     alone = null;
-    saveView();
-    drawGraph(true);
   });
-  el.kind.parentElement.addEventListener('click', () => {
-    totals = !totals;
-    saveView();
-    drawGraph(true);
-  });
+  openChoice(el.kind, () => [singleName(), 'Running totals'], () => totals, (second) => (totals = second));
 
   // The list: a tap or a hold on an activity opens its menu, a tap on an anchor shows it alone
   const rowHeld = onHold(el.list, (event) => openRow(event));
