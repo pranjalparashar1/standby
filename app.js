@@ -14,17 +14,20 @@ import {
   activityName,
   colorOf,
   currentActivity,
+  getLog,
   isOverlayOpen,
   isUndoOffered,
   logTime,
   nudge,
   openActivityMenu,
   renderActivities,
+  say,
   startActivities,
   todayTotalMs,
   useActivity,
 } from './activities.js';
 import { drawDay, isDayOpen } from './day.js';
+import { isBlocked, startDeveloper } from './developer.js';
 import { drawGraph, isGraphOpen, showGraph, startGraph } from './graph.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
@@ -215,6 +218,7 @@ function syncView() {
 // =========================================================
 
 function startTimer(durationMs, activityId) {
+  if (isBlocked('Start timer')) return;
   enterFullscreen();
   timerState = { ...createRunningTimer(durationMs), activityId };
   saveTimerState();
@@ -224,6 +228,7 @@ function startTimer(durationMs, activityId) {
 }
 
 function togglePauseOrReplay() {
+  if (isBlocked('Pause or resume')) return;
   if (timerState.status === 'running') {
     if (getRemainingMs(timerState) <= 0) {
       refresh(); // it ended just as Pause was tapped
@@ -244,6 +249,7 @@ function togglePauseOrReplay() {
 
 // What has been counted stays with the activity it was for; the rest goes to the new one
 function swapActivity(activityId) {
+  if (isBlocked('Change activity')) return;
   recordElapsed();
   const parts = [...earlierParts()];
   const elapsedMs = timerState.durationMs - getRemainingMs(timerState);
@@ -255,6 +261,7 @@ function swapActivity(activityId) {
 }
 
 function cancelAndExit() {
+  if (isBlocked('End timer')) return;
   exitFullscreen();
   recordElapsed();
   timerState = {
@@ -656,5 +663,18 @@ syncView();
 bindEvents();
 syncWakeLock();
 startBurnInShift();
+startDeveloper({
+  say,
+  getSwRegistration: () => swRegistration,
+  getState: () => {
+    const log = getLog();
+    return {
+      timer: timerState.status,
+      activities: log.activities.length,
+      days: Object.keys(log.days).length,
+      logKb: Math.ceil(JSON.stringify(log).length / 1024),
+    };
+  },
+});
 registerServiceWorker();
 refresh();

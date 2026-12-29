@@ -29,6 +29,7 @@ import {
   replaceLog,
   say,
 } from './activities.js';
+import { VERSION, countTap, isBlocked } from './developer.js';
 
 const KINDS = ['calendar', 'each', 'totals'];
 const VIEW_KEY = 'standby_graph_v1';
@@ -697,6 +698,7 @@ async function saveBackup() {
 const countText = (n, word, words) => `${n} ${n === 1 ? word : words}`;
 
 async function restoreBackup(file) {
+  if (isBlocked('Restore from backup')) return;
   try {
     const { log, days, activities } = restoreLog(getLog(), readBackup(await file.text()));
     if (days || activities) replaceLog(log);
@@ -817,6 +819,7 @@ export function startGraph(onClose) {
       '<hr />',
       menuRow('save', '', 'Save a backup', when),
       menuRow('restore', '', 'Restore from backup'),
+      `<button type="button" role="menuitem" class="menu-version">StandBy ${VERSION}</button>`,
     ];
     openMenu(el.more, event, rows.join(''), (id) => {
       if (id === 'save') saveBackup();
@@ -828,6 +831,7 @@ export function startGraph(onClose) {
         drawGraph(true);
       }
     });
+    document.querySelector('.menu-version').addEventListener('click', () => countTap() && closeOverlay());
   });
   restoreInput.addEventListener('change', () => {
     const [file] = restoreInput.files;
