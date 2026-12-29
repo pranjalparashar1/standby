@@ -126,6 +126,8 @@ function recordElapsed(nowMs = Date.now()) {
 function renderTime() {
   el.dailySummary.textContent = `Today · ${formatCumulative(todayTotalMs())}`;
   drawGraph();
+  // The activity on a paused or finished timer may have been changed or deleted; a running one ticks
+  if (timerState.status !== 'running') render(Date.now());
 }
 
 // =========================================================
