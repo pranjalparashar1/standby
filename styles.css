@@ -1,5 +1,5 @@
 /* =========================================================
-   StandBy: Classic OLED Timer and Counter.
+   StandBy: Classic OLED Timer.
    ========================================================= */
 
 :root {
@@ -102,7 +102,7 @@ body {
 }
 
 /* =========================================================
-   MAIN SCREEN: Mode bar + Native iOS Horizontal Swipe Pager
+   MAIN SCREEN: how long, Start, and Today
    ========================================================= */
 
 .setup-view {
@@ -114,108 +114,14 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  padding-top: var(--edge-top);
-  padding-bottom: var(--edge-bottom);
-}
-
-/* The icon bar and Today lie over the pages, and step aside while a page is in use */
-.mode-bar,
-.daily-summary {
-  position: relative;
-  z-index: 1;
-  transition: opacity 500ms var(--ease-calm);
-}
-.setup-view.is-quiet .mode-bar,
-.setup-view.is-quiet .daily-summary {
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* Top mode bar: Timer, Counter */
-.mode-bar {
-  width: 100%;
-  max-width: 340px;
-  padding: 4px 20px 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
-  gap: 12px;
-  flex-shrink: 0;
-}
-
-.mode-btn {
-  appearance: none;
-  -webkit-appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--text-faint);
-  width: 56px;
-  height: 44px;
-  border-radius: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background-color 280ms var(--ease-calm),
-    color 280ms var(--ease-calm),
-    transform 160ms var(--ease-calm);
-}
-.mode-btn:active {
-  transform: scale(0.93);
-}
-.mode-btn.is-active {
-  background: var(--surface);
-  color: var(--accent);
-}
-.mode-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.mode-icon {
-  width: 24px;
-  height: 24px;
-  display: block;
-}
-
-/* Native UIScrollView-backed horizontal swipe pager */
-.mode-pager {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-}
-.mode-pager::-webkit-scrollbar {
-  display: none;
-}
-
-.mode-slide {
-  position: relative;
-  flex: 0 0 100%;
-  width: 100%;
-  height: 100%;
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* 48px and 28px are what the icon bar and Today take up */
-  padding: calc(var(--edge-top) + 48px) max(20px, env(safe-area-inset-right, 20px))
-    calc(var(--edge-bottom) + 28px) max(20px, env(safe-area-inset-left, 20px));
-}
-.mode-slide-full {
-  padding: 0;
+  padding: var(--edge-top) max(20px, env(safe-area-inset-right, 20px)) var(--edge-bottom)
+    max(20px, env(safe-area-inset-left, 20px));
 }
 
 .setup-inner {
   width: 100%;
   max-width: 340px;
+  margin: auto 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -294,157 +200,6 @@ body {
 }
 .picker-row.is-nudged {
   animation: nudge 360ms var(--ease-calm);
-}
-
-/* Pages that are the full screen: one big number, its label and its buttons.
-   --n is the width of the number in digits, set by sizeDigits(). */
-.page-stage {
-  --size: min(calc(142vw / var(--n, 2)), 48vh);
-  position: absolute;
-  inset: 0;
-  touch-action: manipulation;
-}
-@supports (height: 1dvh) {
-  .page-stage {
-    --size: min(calc(142vw / var(--n, 2)), 48dvh);
-  }
-}
-
-.page-digits,
-.page-label {
-  position: absolute;
-  left: 0;
-  right: 0;
-  text-align: center;
-  white-space: nowrap;
-  transform: translate3d(var(--shift-x), var(--shift-y), 0);
-}
-
-.page-digits {
-  top: calc(44% - var(--size) * 0.4);
-  font-family: var(--font-digits);
-  font-size: var(--size);
-  font-weight: var(--digits-weight);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: var(--digits-tracking);
-  line-height: 0.8;
-  color: var(--dark-digits);
-}
-
-.page-label {
-  top: calc(44% - var(--size) * 0.38 - 40px);
-  font-family: var(--font-label);
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: 700;
-  letter-spacing: var(--label-tracking);
-  text-transform: var(--label-transform);
-  color: var(--dark-label);
-}
-
-/* The whole page is the button; the drawn ones lie over it */
-.page-tap {
-  appearance: none;
-  -webkit-appearance: none;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  border: none;
-  padding: 0;
-  background: transparent;
-  touch-action: manipulation;
-  cursor: pointer;
-}
-.page-tap:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -8px;
-}
-
-.page-controls {
-  pointer-events: none;
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: max(9%, calc(var(--edge-bottom) + 34px));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-}
-
-.page-btn {
-  appearance: none;
-  -webkit-appearance: none;
-  border: none;
-  width: 76px;
-  height: 76px;
-  border-radius: 50%;
-  background: var(--btn-dark-bg);
-  color: var(--btn-icon);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: transform 140ms var(--ease-calm), opacity 140ms var(--ease-calm);
-}
-.page-btn-small {
-  width: 60px;
-  height: 60px;
-}
-.page-controls > button {
-  pointer-events: auto;
-}
-.page-btn:active {
-  transform: scale(0.93);
-  opacity: 0.85;
-}
-
-@media (orientation: landscape) {
-  /* On its side, the counter takes the timer's layout: its two round buttons,
-     the same size and in the same place, and the label at its size. --avail is the width
-     left for the number beside the buttons. */
-  .page-stage {
-    --edge-x: max(24px, env(safe-area-inset-left, 24px));
-    --edge-low: max(30px, calc(env(safe-area-inset-bottom, 16px) + 14px));
-    --round: clamp(86px, 29vh, 118px);
-    --avail: calc(100vw - 2 * var(--edge-x) - 2 * var(--round) - 52px);
-    --size: min(calc(var(--avail) / var(--n, 2) * 1.6), 62vh);
-  }
-  .page-digits,
-  .page-label {
-    left: auto;
-    right: calc(var(--edge-x) + 4px);
-    text-align: right;
-  }
-  .page-digits {
-    top: auto;
-    bottom: calc(var(--edge-low) + 4px);
-  }
-  .page-label {
-    top: auto;
-    bottom: calc(var(--edge-low) + var(--size) * 0.8 + 10px);
-    font-size: clamp(22px, 8.2vh, 40px);
-    line-height: 1.2;
-  }
-  .page-controls {
-    left: var(--edge-x);
-    right: auto;
-    bottom: calc(var(--edge-low) + clamp(12px, 3.8vh, 22px));
-    gap: clamp(18px, 2.6vw, 24px);
-  }
-  .page-btn {
-    width: var(--round);
-    height: var(--round);
-  }
-  .setup-view.is-quiet .mode-pager {
-    overflow-x: hidden;
-  }
-  /* The number needs the middle of the screen here */
-  .setup-view.on-full-page .daily-summary {
-    visibility: hidden;
-  }
 }
 
 /* Quiet daily total tucked near the bottom of the screen */
@@ -696,11 +451,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mode-btn,
   .start-btn,
-  .page-btn,
-  .mode-bar,
-  .daily-summary,
   .timer-stage {
     transition: none;
   }

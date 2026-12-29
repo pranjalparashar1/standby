@@ -1,7 +1,5 @@
 import {
   STORAGE_KEY,
-  COUNTER_KEY,
-  PREFS_KEY,
   DAILY_KEY,
   formatRemaining,
   getRemainingMs,
@@ -17,19 +15,10 @@ import {
 } from './timer-core.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
-const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer or a count keeps the screen on
+const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer keeps the screen on
 const CONFIRM_MS = 4000; // how long a first tap on a reset waits for the second
-const CHROME_MS = 3000; // how long the icon bar stays away after a count
-const MODES = ['timer', 'counter'];
 
 let timerState = loadTimerState();
-let counterState = loadCounterState();
-let prefs = loadPrefs();
-let steppedOut = false; // the icon bar was used with the phone on its side
-let counting = false; // the count was tapped a moment ago
-let countingTimeoutId = null;
-let countAwakeUntilMs = 0;
-let countAwakeTimeoutId = null;
 let wakeLock = null;
 let wakeLockWanted = false;
 let wakeLockBusy = false;
@@ -40,8 +29,6 @@ let lastLayoutKey = '';
 let lastDigitsText = '';
 let lastLabelText = '';
 let lastButtonMode = '';
-let scrollSyncRaf = null;
-let pagerTarget = null; // page the pager is moving to by itself
 let pickersInUse = false;
 let armedReset = null;
 let armedResetTimeoutId = null;
@@ -57,22 +44,12 @@ document
 
 const el = {
   setupView: document.getElementById('setup-view'),
-  modeButtons: Array.from(document.querySelectorAll('.mode-btn')),
-  modePager: document.getElementById('mode-pager'),
   timerSetupPanel: document.getElementById('timer-setup-panel'),
   selectHours: document.getElementById('select-hours'),
   selectMinutes: document.getElementById('select-minutes'),
   selectSeconds: document.getElementById('select-seconds'),
   startBtn: document.getElementById('start-btn'),
   dailySummary: document.getElementById('daily-summary'),
-
-  // Counter
-  counterStage: document.getElementById('counter-stage'),
-  counterDigits: document.getElementById('counter-digits'),
-  counterLabel: document.getElementById('counter-label'),
-  counterTap: document.getElementById('counter-tap'),
-  counterDecBtn: document.getElementById('counter-dec-btn'),
-  counterResetBtn: document.getElementById('counter-reset-btn'),
 
   // Full-screen StandBy (Timer)
   standbyView: document.getElementById('standby-view'),
@@ -121,49 +98,6 @@ function loadTimerState() {
 function saveTimerState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(timerState));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-function loadCounterState() {
-  try {
-    const raw = localStorage.getItem(COUNTER_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Number.isFinite(parsed.count)) {
-        return { count: Math.max(0, Math.floor(parsed.count)) };
-      }
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return { count: 0 };
-}
-
-function saveCounterState() {
-  try {
-    localStorage.setItem(COUNTER_KEY, JSON.stringify(counterState));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-function loadPrefs() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
-    if (saved && MODES.includes(saved.mode)) {
-      return { mode: saved.mode };
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return { mode: 'timer' };
-}
-
-function savePrefs() {
-  try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
   } catch {
     // Ignore storage errors
   }
@@ -230,12 +164,7 @@ function syncWakeLock() {
     timerNeedsScreen = leftMs > 0;
     if (timerNeedsScreen) doneAwakeTimeoutId = window.setTimeout(syncWakeLock, leftMs + 50);
   }
-  const countAwakeMs = countAwakeUntilMs - Date.now();
-  clearTimeout(countAwakeTimeoutId);
-  if (countAwakeMs > 0) countAwakeTimeoutId = window.setTimeout(syncWakeLock, countAwakeMs + 50);
-  wakeLockWanted =
-    document.visibilityState === 'visible' &&
-    (timerNeedsScreen || countAwakeMs > 0);
+  wakeLockWanted = document.visibilityState === 'visible' && timerNeedsScreen;
   settleWakeLock();
 }
 
@@ -265,8 +194,6 @@ async function settleWakeLock() {
   wakeLockBusy = false;
 }
 
-const isLandscape = () => window.matchMedia('(orientation: landscape)').matches;
-
 // =========================================================
 // FULLSCREEN & VIEW SWITCHING
 // =========================================================
@@ -293,47 +220,12 @@ function syncView() {
 
   if (screen === 'main') {
     renderDailySummary();
-    renderCounter();
-    syncChrome();
-    scrollPagerToMode(prefs.mode, false);
     reloadIfSafe();
   }
 }
 
-// The icon bar and Today fade while the count is being tapped, so the number is all there is,
-// and come back when the tapping stops. With the phone on its side they stay away until a reset,
-// and come back only to change page.
-function syncChrome() {
-  el.setupView.classList.toggle('on-full-page', prefs.mode !== 'timer');
-  el.setupView.classList.toggle('is-quiet', isQuiet());
-}
-
-function isQuiet() {
-  // On its side the counter is the full screen while it holds a count above 0. Resetting it, or
-  // using the icon bar, brings the icons back.
-  if (isLandscape()) {
-    if (steppedOut) return false;
-    return prefs.mode === 'counter' && counterState.count > 0;
-  }
-  return prefs.mode === 'counter' && counting;
-}
-
-function setCounting(on) {
-  if (on) steppedOut = false;
-  clearTimeout(countingTimeoutId);
-  counting = on;
-  if (on) countingTimeoutId = window.setTimeout(() => setCounting(false), CHROME_MS);
-  syncChrome();
-  reloadIfSafe();
-}
-
-function stepOut(on) {
-  steppedOut = on;
-  syncChrome();
-}
-
 // =========================================================
-// TIMER & COUNTER ACTIONS
+// TIMER ACTIONS
 // =========================================================
 
 function startTimer(durationMs) {
@@ -343,14 +235,6 @@ function startTimer(durationMs) {
   syncView();
   syncWakeLock();
   refresh();
-}
-
-function setCount(count) {
-  counterState = { ...counterState, count: Math.max(0, count) };
-  saveCounterState();
-  countAwakeUntilMs = Date.now() + DONE_AWAKE_MS;
-  syncWakeLock();
-  renderCounter();
 }
 
 function togglePauseOrReplay() {
@@ -427,23 +311,6 @@ function syncDigitSvgLayout(text, hasHours) {
     node.setAttribute('x', xPos);
     node.setAttribute('text-anchor', anchor);
   });
-}
-
-// Tells the page how wide its number is, in digits, so it can be as big as the screen allows
-function sizeDigits(stage, text) {
-  const digits = text.replaceAll(':', '').length;
-  stage.style.setProperty('--n', Math.max(1.35, digits + (text.length - digits) / 2));
-}
-
-function renderCounter() {
-  const { count } = counterState;
-  const text = String(count);
-  if (text !== el.counterDigits.textContent) el.counterDigits.textContent = text;
-  sizeDigits(el.counterStage, text);
-  // Once counting has begun the number speaks for itself; only the reset question is worded
-  el.counterLabel.textContent =
-    armedReset === 'counter' ? 'Tap again to reset' : count === 0 ? 'Tap to count' : '';
-  syncChrome(); // on its side, a count back at 0 brings the icons back
 }
 
 // =========================================================
@@ -573,39 +440,6 @@ function render(nowMs) {
 }
 
 // =========================================================
-// MODE BAR & NATIVE SWIPE PAGER SYNC
-// =========================================================
-
-function updateModeBarUI(mode) {
-  el.modeButtons.forEach((btn) => {
-    const active = btn.dataset.mode === mode;
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-selected', String(active));
-  });
-  syncChrome();
-}
-
-function scrollPagerToMode(mode, smooth = true) {
-  const index = Math.max(0, MODES.indexOf(mode));
-  const targetLeft = index * el.modePager.clientWidth;
-  if (Math.abs(el.modePager.scrollLeft - targetLeft) < 2) return;
-  pagerTarget = index;
-  el.modePager.scrollTo({
-    left: targetLeft,
-    behavior: smooth && !reducedMotion.matches ? 'smooth' : 'instant',
-  });
-}
-
-function selectMode(mode, scroll = true) {
-  if (!MODES.includes(mode)) return;
-  steppedOut = true; // the icon bar was in use, so it stays
-  prefs = { mode };
-  savePrefs();
-  updateModeBarUI(mode);
-  if (scroll) scrollPagerToMode(mode, true);
-}
-
-// =========================================================
 // MICRO-INTERACTIONS
 // =========================================================
 
@@ -649,7 +483,6 @@ function setArmedReset(name) {
   armedReset = name;
   if (name) armedResetTimeoutId = window.setTimeout(() => setArmedReset(null), CONFIRM_MS);
   renderDailySummary();
-  renderCounter();
 }
 
 function confirmReset(name, reset) {
@@ -710,45 +543,6 @@ function bindEvents() {
     true
   );
 
-  // Top icon bar clicks scroll the native pager
-  el.modeButtons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      selectMode(btn.dataset.mode, true);
-    });
-  });
-
-  // A finger or wheel takes over from any move still under way
-  ['touchstart', 'pointerdown', 'wheel'].forEach((type) => {
-    el.modePager.addEventListener(type, () => (pagerTarget = null), { passive: true });
-  });
-
-  // Native swipe updates active icon and persisted mode
-  el.modePager.addEventListener(
-    'scroll',
-    () => {
-      if (scrollSyncRaf !== null) return;
-      scrollSyncRaf = window.requestAnimationFrame(() => {
-        scrollSyncRaf = null;
-        const w = el.modePager.clientWidth;
-        if (!w) return;
-        if (pagerTarget !== null) {
-          // Pages passed on the way to a tapped icon don't light up
-          if (Math.abs(el.modePager.scrollLeft - pagerTarget * w) >= 2) return;
-          pagerTarget = null;
-        }
-        const idx = Math.max(0, Math.min(MODES.length - 1, Math.round(el.modePager.scrollLeft / w)));
-        const mode = MODES[idx];
-        if (mode !== prefs.mode) {
-          steppedOut = true;
-          prefs = { mode };
-          savePrefs();
-          updateModeBarUI(mode);
-        }
-      });
-    },
-    { passive: true }
-  );
-
   // A duration being chosen would be lost in an update reload, so note when one is
   [el.selectHours, el.selectMinutes, el.selectSeconds].forEach((select) => {
     ['focus', 'change'].forEach((type) => {
@@ -769,20 +563,6 @@ function bindEvents() {
     } else {
       nudgePickers();
     }
-  });
-
-  // Counter
-  el.counterTap.addEventListener('click', () => {
-    setCount(counterState.count + 1);
-    setCounting(true);
-  });
-  el.counterDecBtn.addEventListener('click', () => {
-    setCount(counterState.count - 1);
-    setCounting(true);
-  });
-  el.counterResetBtn.addEventListener('click', () => {
-    setCounting(false);
-    if (counterState.count > 0) confirmReset('counter', () => setCount(0));
   });
 
   // Full-screen StandBy (Timer) controls
@@ -812,18 +592,8 @@ function bindEvents() {
     }
   });
 
-  window.addEventListener('resize', () => {
-    if (getActiveScreen() === 'main') {
-      scrollPagerToMode(prefs.mode, false);
-    }
-  });
-
   window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
     lastLayoutKey = '';
-    stepOut(false);
-    if (getActiveScreen() === 'main') {
-      scrollPagerToMode(prefs.mode, false);
-    }
     refresh();
   });
 
@@ -842,9 +612,8 @@ let swRegistration = null;
 let resumeCheckId = null;
 let reloadPending = false;
 
-// The count is saved, so a reload brings it back as it was
 function isSafeToReload() {
-  return getActiveScreen() === 'main' && !counting && !pickersInUse;
+  return getActiveScreen() === 'main' && !pickersInUse;
 }
 
 function reloadIfSafe() {
@@ -888,7 +657,6 @@ function registerServiceWorker() {
 }
 
 populateSelects();
-updateModeBarUI(prefs.mode);
 renderDailySummary();
 syncView();
 bindEvents();

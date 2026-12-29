@@ -4,8 +4,6 @@
  */
 
 export const STORAGE_KEY = 'standby_timer_state_v2';
-export const COUNTER_KEY = 'standby_counter_state_v1';
-export const PREFS_KEY = 'standby_prefs_v2';
 export const DAILY_KEY = 'standby_daily_total_v1';
 
 /**
