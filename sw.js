@@ -11,6 +11,8 @@ const ASSETS = [
   './styles.css',
   './app.js',
   './timer-core.js',
+  './goal-log.js',
+  './goals.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-180.png',

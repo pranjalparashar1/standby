@@ -1,6 +1,5 @@
 import {
   STORAGE_KEY,
-  DAILY_KEY,
   formatRemaining,
   getRemainingMs,
   createRunningTimer,
@@ -8,11 +7,11 @@ import {
   resumeTimerState,
   readTimerState,
   getLastActiveMs,
-  addToDailyTotal,
-  computeUnloggedElapsedMs,
   getLocalDateKey,
+  computeUnloggedElapsedMs,
   formatCumulative,
 } from './timer-core.js';
+import { currentGoal, goalName, isOverlayOpen, logTime, nudge, startGoals, todayTotalMs, changeLog } from './goals.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
 const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer keeps the screen on
@@ -76,7 +75,7 @@ const ICON_REPLAY =
   '<path d="M12 1.8v6.4l-4.8-3.2z" fill="currentColor" />';
 
 // =========================================================
-// PERSISTENCE & DAILY CUMULATIVE TRACKING
+// PERSISTENCE & TIME PER DAY
 // =========================================================
 
 function loadTimerState() {
@@ -103,47 +102,18 @@ function saveTimerState() {
   }
 }
 
-function loadDaily() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(DAILY_KEY));
-    if (saved && typeof saved.date === 'string' && Number.isFinite(saved.totalMs)) {
-      return { date: saved.date, totalMs: Math.max(0, saved.totalMs) };
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return null;
-}
-
-function saveDaily(daily) {
-  try {
-    localStorage.setItem(DAILY_KEY, JSON.stringify(daily));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-function loadTodayTotalMs() {
-  const daily = loadDaily();
-  return daily?.date === getLocalDateKey() ? daily.totalMs : 0;
-}
-
-function recordElapsedToDaily(nowMs = Date.now()) {
+// Adds what the timer has counted since the last time to the day and the goal it was for. Called at
+// every pause and end, so each call is one unbroken stretch of time.
+function recordElapsed(nowMs = Date.now()) {
   const deltaMs = computeUnloggedElapsedMs(timerState, nowMs);
-  if (deltaMs > 0) {
-    saveDaily(addToDailyTotal(loadDaily(), deltaMs, getLastActiveMs(timerState, nowMs)));
-    timerState = {
-      ...timerState,
-      loggedMs: (timerState.loggedMs ?? 0) + deltaMs,
-    };
-  }
-  renderDailySummary();
+  if (deltaMs <= 0) return;
+  logTime(timerState.goalId, deltaMs, getLastActiveMs(timerState, nowMs));
+  timerState = { ...timerState, loggedMs: (timerState.loggedMs ?? 0) + deltaMs };
 }
 
 function renderDailySummary() {
-  const totalMs = loadTodayTotalMs();
   el.dailySummary.textContent =
-    armedReset === 'daily' ? 'Tap again to reset' : `Today · ${formatCumulative(totalMs)}`;
+    armedReset === 'daily' ? 'Tap again to reset' : `Today · ${formatCumulative(todayTotalMs())}`;
 }
 
 // =========================================================
@@ -228,9 +198,9 @@ function syncView() {
 // TIMER ACTIONS
 // =========================================================
 
-function startTimer(durationMs) {
+function startTimer(durationMs, goalId) {
   enterFullscreen();
-  timerState = createRunningTimer(durationMs);
+  timerState = { ...createRunningTimer(durationMs), goalId };
   saveTimerState();
   syncView();
   syncWakeLock();
@@ -244,10 +214,11 @@ function togglePauseOrReplay() {
       return;
     }
     timerState = pauseTimerState(timerState);
+    recordElapsed();
   } else if (timerState.status === 'paused') {
     timerState = resumeTimerState(timerState);
   } else if (timerState.status === 'finished') {
-    startTimer(timerState.durationMs || DEFAULT_DURATION_MS);
+    startTimer(timerState.durationMs || DEFAULT_DURATION_MS, timerState.goalId);
     return;
   }
   saveTimerState();
@@ -257,7 +228,7 @@ function togglePauseOrReplay() {
 
 function cancelAndExit() {
   exitFullscreen();
-  recordElapsedToDaily(Date.now());
+  recordElapsed();
   timerState = {
     status: 'idle',
     durationMs: timerState.durationMs || DEFAULT_DURATION_MS,
@@ -387,7 +358,7 @@ function render(nowMs) {
       status: 'finished',
       remainingMs: 0,
     };
-    recordElapsedToDaily(nowMs);
+    recordElapsed(nowMs);
     saveTimerState();
     syncFill();
     syncWakeLock();
@@ -395,7 +366,7 @@ function render(nowMs) {
   const { status } = timerState;
   const isFinished = status === 'finished';
   const formatted = formatRemaining(remainingMs);
-  const label = isFinished ? 'Done' : status === 'paused' ? 'Paused' : 'Timer';
+  const label = isFinished ? 'Done' : status === 'paused' ? 'Paused' : (goalName(timerState.goalId) ?? 'Timer');
   const buttonMode = isFinished ? 'replay' : status === 'running' ? 'pause' : 'play';
 
   syncDigitSvgLayout(formatted.text, formatted.hasHours);
@@ -465,14 +436,6 @@ function pulse(buttonIndex) {
       );
     }
   });
-}
-
-function nudgePickers() {
-  if (reducedMotion.matches) return;
-  const row = el.timerSetupPanel;
-  row.classList.remove('is-nudged');
-  void row.offsetWidth;
-  row.classList.add('is-nudged');
 }
 
 // Resets take two taps: the first turns the label into the question, the second does it.
@@ -559,9 +522,9 @@ function bindEvents() {
     const s = Number(el.selectSeconds.value) || 0;
     const totalMs = (h * 3600 + m * 60 + s) * 1000;
     if (totalMs > 0) {
-      startTimer(totalMs);
+      startTimer(totalMs, currentGoal()?.id);
     } else {
-      nudgePickers();
+      nudge(el.timerSetupPanel);
     }
   });
 
@@ -577,11 +540,8 @@ function bindEvents() {
 
   // Daily cumulative summary
   el.dailySummary.addEventListener('click', () => {
-    if (loadTodayTotalMs() === 0) return;
-    confirmReset('daily', () => {
-      saveDaily({ date: getLocalDateKey(), totalMs: 0 });
-      renderDailySummary();
-    });
+    if (todayTotalMs() === 0) return;
+    confirmReset('daily', () => changeLog((log) => delete log.days[getLocalDateKey()]));
   });
 
   document.addEventListener('visibilitychange', () => {
@@ -613,7 +573,7 @@ let resumeCheckId = null;
 let reloadPending = false;
 
 function isSafeToReload() {
-  return getActiveScreen() === 'main' && !pickersInUse;
+  return getActiveScreen() === 'main' && !pickersInUse && !isOverlayOpen();
 }
 
 function reloadIfSafe() {
@@ -657,7 +617,11 @@ function registerServiceWorker() {
 }
 
 populateSelects();
-renderDailySummary();
+startGoals(renderDailySummary);
+if (timerState.status === 'paused') {
+  recordElapsed(); // paused in a version that only counted at the end
+  saveTimerState();
+}
 syncView();
 bindEvents();
 syncWakeLock();

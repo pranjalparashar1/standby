@@ -12,7 +12,6 @@ import {
   formatCumulative,
   readTimerState,
   getLastActiveMs,
-  addToDailyTotal,
 } from '../timer-core.js';
 
 test('formatRemaining formats MM:SS and H:MM:SS cleanly with ceiling semantics', () => {
@@ -86,23 +85,10 @@ test('1.0.2: a timer counts towards the day it ended, not the day the app is nex
   const nextMorning = new Date(2026, 11, 22, 9, 0).getTime();
   const running = createRunningTimer(50 * min, ended - 50 * min);
   assert.equal(getLastActiveMs(running, nextMorning), ended);
-  assert.deepEqual(addToDailyTotal(null, 50 * min, ended), { date: '2026-12-21', totalMs: 50 * min });
 
   const paused = pauseTimerState(running, ended - 10 * min);
   assert.equal(getLastActiveMs(paused, nextMorning), ended - 10 * min);
   assert.equal(getLastActiveMs(resumeTimerState(paused, nextMorning), nextMorning), nextMorning);
-
-  const today = { date: '2026-12-22', totalMs: 5 * min };
-  assert.equal(addToDailyTotal(today, 50 * min, ended), today);
-  assert.equal(addToDailyTotal(today, 20 * min, nextMorning).totalMs, 25 * min);
-});
-
-test('1.0.2: a timer that crosses midnight adds only the part after midnight to the new day', () => {
-  const ended = new Date(2026, 11, 22, 0, 20).getTime();
-  assert.deepEqual(addToDailyTotal({ date: '2026-12-21', totalMs: 9 }, 30 * 60_000, ended), {
-    date: '2026-12-22',
-    totalMs: 20 * 60_000,
-  });
 });
 
 test('1.0.2: saved timers that cannot be resumed are set aside', () => {

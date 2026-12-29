@@ -198,8 +198,203 @@ body {
   60% { transform: translateX(-4px); }
   80% { transform: translateX(2px); }
 }
-.picker-row.is-nudged {
+.is-nudged {
   animation: nudge 360ms var(--ease-calm);
+}
+
+/* =========================================================
+   GOALS: the name above the time, its menu and its card
+   ========================================================= */
+
+.goal-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0;
+  color: var(--text);
+  font: 600 20px/1.3 var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: opacity 160ms var(--ease-calm);
+}
+.goal-btn:active {
+  opacity: 0.6;
+}
+.goal-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.goal-btn svg {
+  height: 18px;
+  flex: none;
+  color: var(--text-muted);
+}
+.setup-inner .goal-btn {
+  margin-bottom: -12px;
+}
+
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 220ms var(--ease-calm), visibility 0s 220ms;
+}
+.veil.is-on {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.veil.is-dim {
+  background: rgba(0, 0, 0, 0.62);
+  opacity: 1;
+}
+
+@keyframes pop-in {
+  from { transform: scale(0.8); }
+}
+@keyframes rise-in {
+  from { transform: translateY(40px); }
+}
+
+.menu,
+.card {
+  position: fixed;
+  z-index: 6;
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transition: opacity 200ms var(--ease-calm);
+}
+.menu.is-leaving,
+.card.is-leaving {
+  opacity: 0;
+}
+
+.menu {
+  min-width: 232px;
+  max-width: min(320px, calc(100vw - 32px));
+  border-radius: 16px;
+  background: #242426;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+  animation: pop-in 280ms cubic-bezier(0.32, 0.72, 0, 1), view-in 160ms var(--ease-calm);
+}
+.menu button {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: none;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  height: 50px;
+  padding: 0 16px 0 12px;
+  color: var(--text);
+  font: 400 17px/1.3 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.menu button + button {
+  box-shadow: inset 0 0.5px rgba(255, 255, 255, 0.14);
+}
+.menu button:active {
+  background: #3a3a3c;
+}
+.menu button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+.menu small {
+  font-size: 15px;
+  color: var(--text-muted);
+}
+.menu hr {
+  height: 7px;
+  margin: 0;
+  border: none;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.card {
+  left: 0;
+  right: 0;
+  width: min(361px, calc(100vw - 32px));
+  margin: 0 auto;
+  padding: 18px 16px 16px;
+  display: grid;
+  gap: 14px;
+  border-radius: 24px;
+  background: var(--surface);
+  animation: rise-in 320ms cubic-bezier(0.32, 0.72, 0, 1), view-in 200ms var(--ease-calm);
+}
+/* At the top, so the iPhone's keyboard never covers it */
+.goal-card {
+  top: max(12px, calc(env(safe-area-inset-top, 0px) + 8px));
+}
+.card h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.card input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 52px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font: 500 18px var(--font-ui);
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.card input::placeholder {
+  color: var(--text-muted);
+}
+.card input:focus {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.card .picker-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.card .picker-col {
+  background: rgba(255, 255, 255, 0.08);
+}
+.card-plain {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: none;
+  height: 44px;
+  color: var(--text-muted);
+  font: 400 16px var(--font-ui);
+  cursor: pointer;
+}
+.goal-btn:focus-visible,
+.menu button:focus-visible,
+.card button:focus-visible,
+.card select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* Quiet daily total tucked near the bottom of the screen */
@@ -354,6 +549,9 @@ body {
   letter-spacing: var(--label-tracking);
   text-transform: var(--label-transform);
   white-space: nowrap;
+  max-width: 100%; /* a long goal name */
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin-bottom: 4px;
 }
 
@@ -457,7 +655,9 @@ body {
   }
   .setup-view,
   .standby-view,
-  .picker-row.is-nudged {
+  .is-nudged,
+  .menu,
+  .card {
     animation: none;
   }
   .standby-view.is-finished .timer-readout {
