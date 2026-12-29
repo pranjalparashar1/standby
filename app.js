@@ -1,18 +1,14 @@
 import {
   STORAGE_KEY,
-  STOPWATCH_KEY,
   COUNTER_KEY,
   PREFS_KEY,
   DAILY_KEY,
   formatRemaining,
-  formatElapsed,
   getRemainingMs,
-  getStopwatchElapsedMs,
   createRunningTimer,
   pauseTimerState,
   resumeTimerState,
   readTimerState,
-  readStopwatchState,
   getLastActiveMs,
   addToDailyTotal,
   computeUnloggedElapsedMs,
@@ -23,15 +19,12 @@ import {
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
 const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer or a count keeps the screen on
 const CONFIRM_MS = 4000; // how long a first tap on a reset waits for the second
-const CHROME_MS = 3000; // how long the icon bar stays after a tap, or stays away after a count
-const MODES = ['timer', 'stopwatch', 'counter'];
+const CHROME_MS = 3000; // how long the icon bar stays away after a count
+const MODES = ['timer', 'counter'];
 
 let timerState = loadTimerState();
-let stopwatchState = loadStopwatchState();
 let counterState = loadCounterState();
 let prefs = loadPrefs();
-let peeking = false; // a tap has brought the icon bar back over a running stopwatch
-let peekTimeoutId = null;
 let steppedOut = false; // the icon bar was used with the phone on its side
 let counting = false; // the count was tapped a moment ago
 let countingTimeoutId = null;
@@ -72,15 +65,6 @@ const el = {
   selectSeconds: document.getElementById('select-seconds'),
   startBtn: document.getElementById('start-btn'),
   dailySummary: document.getElementById('daily-summary'),
-
-  // Stopwatch
-  stopwatchStage: document.getElementById('stopwatch-stage'),
-  stopwatchDigits: document.getElementById('stopwatch-digits'),
-  stopwatchLabel: document.getElementById('stopwatch-label'),
-  stopwatchStartBtn: document.getElementById('stopwatch-start-btn'),
-  stopwatchPauseBtn: document.getElementById('stopwatch-pause-btn'),
-  stopwatchPauseIcon: document.getElementById('stopwatch-pause-icon'),
-  stopwatchResetBtn: document.getElementById('stopwatch-reset-btn'),
 
   // Counter
   counterStage: document.getElementById('counter-stage'),
@@ -137,28 +121,6 @@ function loadTimerState() {
 function saveTimerState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(timerState));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-function loadStopwatchState() {
-  try {
-    const saved = readStopwatchState(JSON.parse(localStorage.getItem(STOPWATCH_KEY)));
-    if (saved) return saved;
-  } catch {
-    // Ignore storage errors
-  }
-  return {
-    status: 'idle',
-    startedAtMs: null,
-    accumulatedMs: 0,
-  };
-}
-
-function saveStopwatchState() {
-  try {
-    localStorage.setItem(STOPWATCH_KEY, JSON.stringify(stopwatchState));
   } catch {
     // Ignore storage errors
   }
@@ -273,7 +235,7 @@ function syncWakeLock() {
   if (countAwakeMs > 0) countAwakeTimeoutId = window.setTimeout(syncWakeLock, countAwakeMs + 50);
   wakeLockWanted =
     document.visibilityState === 'visible' &&
-    (timerNeedsScreen || stopwatchState.status === 'running' || countAwakeMs > 0);
+    (timerNeedsScreen || countAwakeMs > 0);
   settleWakeLock();
 }
 
@@ -331,7 +293,6 @@ function syncView() {
 
   if (screen === 'main') {
     renderDailySummary();
-    renderStopwatch(Date.now());
     renderCounter();
     syncChrome();
     scrollPagerToMode(prefs.mode, false);
@@ -339,24 +300,21 @@ function syncView() {
   }
 }
 
-// The icon bar and Today fade while the stopwatch runs or the count is being tapped, so the
-// number is all there is. A running stopwatch brings them back for a moment on a tap and for
-// good on Pause; the counter brings them back when the tapping stops. With the phone on its side
-// they stay away until Close, and come back only to change page.
+// The icon bar and Today fade while the count is being tapped, so the number is all there is,
+// and come back when the tapping stops. With the phone on its side they stay away until a reset,
+// and come back only to change page.
 function syncChrome() {
   el.setupView.classList.toggle('on-full-page', prefs.mode !== 'timer');
   el.setupView.classList.toggle('is-quiet', isQuiet());
 }
 
 function isQuiet() {
-  // On its side a page is the full screen while it holds something: a stopwatch that has
-  // started, or a count above 0. Resetting it, or using the icon bar, brings the icons back.
+  // On its side the counter is the full screen while it holds a count above 0. Resetting it, or
+  // using the icon bar, brings the icons back.
   if (isLandscape()) {
     if (steppedOut) return false;
-    if (prefs.mode === 'stopwatch') return stopwatchState.status !== 'idle';
     return prefs.mode === 'counter' && counterState.count > 0;
   }
-  if (prefs.mode === 'stopwatch') return stopwatchState.status === 'running' && !peeking;
   return prefs.mode === 'counter' && counting;
 }
 
@@ -374,15 +332,8 @@ function stepOut(on) {
   syncChrome();
 }
 
-function peek(on) {
-  clearTimeout(peekTimeoutId);
-  peeking = on;
-  if (on) peekTimeoutId = window.setTimeout(() => peek(false), CHROME_MS);
-  syncChrome();
-}
-
 // =========================================================
-// TIMER, STOPWATCH & COUNTER ACTIONS
+// TIMER & COUNTER ACTIONS
 // =========================================================
 
 function startTimer(durationMs) {
@@ -390,52 +341,6 @@ function startTimer(durationMs) {
   timerState = createRunningTimer(durationMs);
   saveTimerState();
   syncView();
-  syncWakeLock();
-  refresh();
-}
-
-function startStopwatch() {
-  stopwatchState = {
-    status: 'running',
-    startedAtMs: Date.now(),
-    accumulatedMs: 0,
-  };
-  saveStopwatchState();
-  syncWakeLock();
-  refresh();
-}
-
-function toggleStopwatchPause() {
-  const now = Date.now();
-  if (stopwatchState.status === 'idle') {
-    startStopwatch();
-    return;
-  }
-  if (stopwatchState.status === 'running') {
-    stopwatchState = {
-      status: 'paused',
-      startedAtMs: null,
-      accumulatedMs: getStopwatchElapsedMs(stopwatchState, now),
-    };
-  } else if (stopwatchState.status === 'paused') {
-    stopwatchState = {
-      status: 'running',
-      startedAtMs: now,
-      accumulatedMs: stopwatchState.accumulatedMs,
-    };
-  }
-  saveStopwatchState();
-  syncWakeLock();
-  refresh();
-}
-
-function resetStopwatch() {
-  stopwatchState = {
-    status: 'idle',
-    startedAtMs: null,
-    accumulatedMs: 0,
-  };
-  saveStopwatchState();
   syncWakeLock();
   refresh();
 }
@@ -530,33 +435,6 @@ function sizeDigits(stage, text) {
   stage.style.setProperty('--n', Math.max(1.35, digits + (text.length - digits) / 2));
 }
 
-function renderStopwatch(nowMs) {
-  const { status } = stopwatchState;
-  const { text } = formatElapsed(getStopwatchElapsedMs(stopwatchState, nowMs));
-  if (text !== el.stopwatchDigits.textContent) el.stopwatchDigits.textContent = text;
-  sizeDigits(el.stopwatchStage, text);
-  el.stopwatchLabel.textContent =
-    armedReset === 'stopwatch'
-      ? 'Tap again to reset'
-      : status === 'paused'
-        ? 'Paused'
-        : 'Stopwatch';
-
-  el.stopwatchStartBtn.classList.toggle('hidden', status !== 'idle');
-  el.stopwatchPauseBtn.classList.toggle('hidden', status === 'idle');
-  el.stopwatchResetBtn.classList.toggle('hidden', status === 'idle');
-
-  if (status !== el.stopwatchPauseBtn.dataset.status) {
-    el.stopwatchPauseBtn.dataset.status = status;
-    el.stopwatchPauseIcon.innerHTML = status === 'running' ? ICON_PAUSE : ICON_PLAY;
-    el.stopwatchPauseBtn.setAttribute(
-      'aria-label',
-      status === 'running' ? 'Pause stopwatch' : 'Resume stopwatch'
-    );
-  }
-  syncChrome();
-}
-
 function renderCounter() {
   const { count } = counterState;
   const text = String(count);
@@ -622,10 +500,6 @@ function tick() {
     const remainingMs = getRemainingMs(timerState, now);
     const untilNextSecond = remainingMs % 1000 || 1000;
     tickTimeoutId = window.setTimeout(tick, untilNextSecond + 4);
-  } else if (stopwatchState.status === 'running') {
-    const elapsedMs = getStopwatchElapsedMs(stopwatchState, now);
-    const untilNextSecond = 1000 - (elapsedMs % 1000) || 1000;
-    tickTimeoutId = window.setTimeout(tick, untilNextSecond + 4);
   }
 }
 
@@ -637,10 +511,7 @@ function refresh() {
 
 function render(nowMs) {
   const screen = getActiveScreen();
-  if (screen === 'main') {
-    renderStopwatch(nowMs);
-    return;
-  }
+  if (screen === 'main') return;
 
   const remainingMs = getRemainingMs(timerState, nowMs);
   if (timerState.status === 'running' && remainingMs <= 0) {
@@ -778,7 +649,6 @@ function setArmedReset(name) {
   armedReset = name;
   if (name) armedResetTimeoutId = window.setTimeout(() => setArmedReset(null), CONFIRM_MS);
   renderDailySummary();
-  renderStopwatch(Date.now());
   renderCounter();
 }
 
@@ -901,16 +771,6 @@ function bindEvents() {
     }
   });
 
-  // Stopwatch
-  el.stopwatchStartBtn.addEventListener('click', () => startStopwatch());
-  el.stopwatchPauseBtn.addEventListener('click', () => toggleStopwatchPause());
-  el.stopwatchResetBtn.addEventListener('click', () => confirmReset('stopwatch', resetStopwatch));
-  el.stopwatchStage.addEventListener('click', (event) => {
-    stepOut(false);
-    if (event.target.closest('button')) peek(false);
-    else if (stopwatchState.status === 'running') peek(!peeking);
-  });
-
   // Counter
   el.counterTap.addEventListener('click', () => {
     setCount(counterState.count + 1);
@@ -982,9 +842,9 @@ let swRegistration = null;
 let resumeCheckId = null;
 let reloadPending = false;
 
-// A paused stopwatch and the count are saved, so a reload brings them back as they were
+// The count is saved, so a reload brings it back as it was
 function isSafeToReload() {
-  return getActiveScreen() === 'main' && stopwatchState.status !== 'running' && !counting && !pickersInUse;
+  return getActiveScreen() === 'main' && !counting && !pickersInUse;
 }
 
 function reloadIfSafe() {

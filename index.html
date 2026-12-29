@@ -22,7 +22,7 @@
 <body>
   <!-- =========================================================
        MAIN VIEW: Top mode bar + native horizontal swipe pager
-       (Timer | Stopwatch | Counter) + subtle bottom daily total
+       (Timer | Counter) + subtle bottom daily total
        ========================================================= -->
   <main id="setup-view" class="setup-view" aria-label="StandBy">
     <nav class="mode-bar" role="tablist" aria-label="Mode">
@@ -50,41 +50,6 @@
             stroke-linecap="round"
           />
           <circle cx="12" cy="12" r="1.4" fill="currentColor" />
-        </svg>
-      </button>
-
-      <button
-        type="button"
-        class="mode-btn"
-        role="tab"
-        aria-selected="false"
-        aria-label="Stopwatch"
-        data-mode="stopwatch"
-      >
-        <svg class="mode-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d="M9.5 2.75h5M12 2.75v2.6M18.2 6.8l1.4-1.4"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.1"
-            stroke-linecap="round"
-          />
-          <circle
-            cx="12"
-            cy="13.25"
-            r="7.75"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.1"
-          />
-          <path
-            d="M12 13.25V8.9"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-            stroke-linecap="round"
-          />
-          <circle cx="12" cy="13.25" r="1.35" fill="currentColor" />
         </svg>
       </button>
 
@@ -131,31 +96,7 @@
         </div>
       </section>
 
-      <!-- Slide 2: Stopwatch (the page is the full screen; what surrounds it fades while it runs) -->
-      <section class="mode-slide mode-slide-full" data-mode="stopwatch" aria-label="Stopwatch">
-        <div id="stopwatch-stage" class="page-stage">
-          <div id="stopwatch-label" class="page-label">Stopwatch</div>
-          <div id="stopwatch-digits" class="page-digits">0:00</div>
-          <div class="page-controls">
-            <button id="stopwatch-start-btn" type="button" class="start-btn page-start" aria-label="Start stopwatch">
-              <span class="start-word">Start</span>
-              <svg class="icon-svg start-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M7.5 4.8v14.4c0 1 1.1 1.6 1.9 1l11.2-7.2c.8-.5.8-1.5 0-2L9.4 3.8c-.8-.6-1.9 0-1.9 1z" fill="currentColor" />
-              </svg>
-            </button>
-            <button id="stopwatch-pause-btn" type="button" class="page-btn hidden" aria-label="Pause stopwatch">
-              <svg id="stopwatch-pause-icon" class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"></svg>
-            </button>
-            <button id="stopwatch-reset-btn" type="button" data-reset="stopwatch" class="page-btn hidden" aria-label="Reset stopwatch">
-              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Slide 3: Counter (the page is the full screen; a tap anywhere counts) -->
+      <!-- Slide 2: Counter (the page is the full screen; a tap anywhere counts) -->
       <section class="mode-slide mode-slide-full" data-mode="counter" aria-label="Counter">
         <div id="counter-stage" class="page-stage">
           <div id="counter-label" class="page-label">Tap to count</div>
