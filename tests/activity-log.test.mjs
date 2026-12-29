@@ -11,6 +11,7 @@ import {
   saveActivity,
   seriesOf,
   setTime,
+  spread,
   timeOn,
 } from '../activity-log.js';
 
@@ -140,4 +141,10 @@ test('1.15.1: when the timer ran is kept, in one piece over midnight, and surviv
   assert.deepEqual(again.runs, log.runs);
   deleteActivity(again, 'a');
   assert.equal(again.runs[0][2], 'none');
+});
+
+test('1.16.0: names beside the lines keep apart, in order, inside the graph', () => {
+  assert.deepEqual(spread([50, 20, 52, 51], 15, 0, 200), [50, 20, 80, 65]);
+  assert.deepEqual(spread([98, 99, 100], 15, 0, 100), [70, 85, 100]);
+  assert.deepEqual(spread([], 15, 0, 100), []);
 });

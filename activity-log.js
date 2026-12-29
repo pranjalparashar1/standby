@@ -173,6 +173,19 @@ export function seriesOf(log, dates, byAnchor) {
   return { list, all: dates.map((date) => dayTotal(log, date)) };
 }
 
+/** Moves heights apart until each has `gap` to the next, keeping them between `top` and `bottom`. */
+export function spread(heights, gap, top, bottom) {
+  const order = heights.map((_, i) => i).sort((a, b) => heights[a] - heights[b]);
+  const placed = [...heights];
+  order.forEach((one, i) => {
+    placed[one] = Math.max(placed[one], i ? placed[order[i - 1]] + gap : top);
+  });
+  order.reverse().forEach((one, i) => {
+    placed[one] = Math.min(placed[one], i ? placed[order[i - 1]] - gap : bottom);
+  });
+  return placed;
+}
+
 /** The stretches of days in a row with any time, as [first, last] positions. A day with none breaks the line. */
 export function runsOf(days) {
   const runs = [];
