@@ -537,6 +537,7 @@ body {
 }
 .graph-box {
   order: 1;
+  container-type: inline-size;
 }
 .graph-list {
   order: 2;
@@ -727,29 +728,43 @@ body {
   display: flex;
   flex-direction: column;
 }
-/* Calendar, Each day or Running totals */
+/* Calendar, Each day or Running totals: three equal parts, and a thumb that slides between them */
 .graph-kind {
+  position: relative;
   flex: none;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 2px;
   border-radius: 10px;
   background: var(--surface);
 }
+.graph-kind::before {
+  content: '';
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: calc((100% - 4px) / 3);
+  border-radius: 8px;
+  background: #58585c;
+  transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.graph-kind[data-shows='each']::before {
+  transform: translateX(100%);
+}
+.graph-kind[data-shows='totals']::before {
+  transform: translateX(200%);
+}
 .graph-page .graph-kind button {
   position: relative;
-  flex: 1 1 auto;
   height: 32px;
   border-radius: 8px;
   color: var(--text-muted);
-  font: 500 14px var(--font-ui);
+  font: 500 min(14px, 4.2cqw) var(--font-ui); /* "Running totals" fits a third of the narrowest one */
+  white-space: nowrap;
 }
 .graph-kind button::after {
   content: '';
   position: absolute;
   inset: -6px 0; /* 44px to tap */
-}
-.graph-kind [aria-pressed='true'] {
-  background: #58585c;
 }
 .graph-page .graph-kind [aria-pressed='true'] {
   color: var(--text);
