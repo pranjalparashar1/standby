@@ -1,6 +1,6 @@
 // Checks CI runs on every pull request and deploy:
 // 1. every file the app needs exists and is in the service worker's offline list;
-// 2. the version is the same in package.json and PROGRESS.md;
+// 2. the version is the same in package.json, PROGRESS.md and developer.js, which shows it in the app;
 // 3. with BASE set (pull requests), a change to the shipped app carries a higher version.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -17,7 +17,7 @@ const shell = [...sw.matchAll(/^ {2}'\.\/([^']+)',$/gm)].map((m) => m[1]);
 // Every file app.js imports, and what those import
 function importsOf(file, found = new Set()) {
   if (!fs.existsSync(file)) return found;
-  for (const [, name] of read(file).matchAll(/from '\.\/([^']+)'/g)) {
+  for (const [, name] of read(file).matchAll(/(?:from |import\()'\.\/([^']+)'/g)) {
     if (!found.has(name)) importsOf(name, found.add(name));
   }
   return found;
@@ -46,6 +46,8 @@ const { version } = JSON.parse(read('package.json'));
 const progress = read('PROGRESS.md');
 const current = progress.match(/^- \*\*Version\*\*: `v([\d.]+)`/m)?.[1];
 const newest = progress.split(/^## Changelog/m)[1]?.match(/\(`v([\d.]+)`/)?.[1];
+const shown = read('developer.js').match(/VERSION = '([\d.]+)'/)?.[1];
+if (shown !== version) errors.push(`developer.js says v${shown}, package.json says v${version}`);
 if (current !== version) errors.push(`PROGRESS.md "Current state" says v${current}, package.json says v${version}`);
 if (newest !== version) errors.push(`The newest versioned Changelog entry is v${newest}, package.json says v${version}`);
 

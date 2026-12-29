@@ -19,6 +19,7 @@ import {
   readLog,
   saveActivity,
 } from './activity-log.js';
+import { isBlocked } from './developer.js';
 
 const LEAVE_MS = 200; // how long a menu or card takes to fade out (styles.css)
 
@@ -79,7 +80,11 @@ function loadLog() {
 }
 
 /** Change the log with `change`, save it and draw everything that shows it. Returns whether it was saved. */
-export function changeLog(change) {
+export function changeLog(change, what = 'Change activities or time') {
+  return !isBlocked(what) && saveChange(change);
+}
+
+function saveChange(change) {
   dropUndo();
   change(log);
   let isSaved = true;
@@ -117,7 +122,8 @@ export const activityName = (id) => findActivity(log, id)?.name ?? null;
 /** The color of an activity, or null without one. */
 export const colorOf = (id) => (findActivity(log, id) ? activityColor(log, id) : null);
 export const todayTotalMs = () => dayTotal(log, getLocalDateKey());
-export const logTime = (id, ms, endedAtMs) => changeLog((l) => addTime(l, id, ms, endedAtMs));
+/** Time the timer has counted. Always kept, also while UI Testing (developer.js) stops every other change. */
+export const logTime = (id, ms, endedAtMs) => saveChange((l) => addTime(l, id, ms, endedAtMs));
 /** What the next timer counts for. */
 export const useActivity = (id) => changeLog((l) => (l.on = id));
 export const isOverlayOpen = () => overlay !== null;
