@@ -534,9 +534,10 @@ body {
 #graph-back.is-away {
   visibility: hidden; /* a day is picked, and the title stays where it is */
 }
-#graph-close {
+#graph-close,
+#graph-more {
   width: 40px;
-  margin-right: -7px;
+  margin-right: -9px;
 }
 .graph-page .graph-title {
   height: 44px;
@@ -559,8 +560,10 @@ body {
   margin-left: auto;
 }
 .graph-page .graph-box .graph-switch {
-  align-self: flex-start;
   margin-left: -6px;
+}
+#graph-more {
+  margin-left: auto;
 }
 .graph-switch svg {
   height: 15px;
@@ -699,6 +702,31 @@ body {
   from { transform: none; }
 }
 
+/* A short message */
+.notice {
+  position: fixed;
+  z-index: 7;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+  width: fit-content;
+  max-width: calc(100vw - 32px);
+  margin: 0 auto;
+  padding: 14px 20px;
+  border-radius: 20px;
+  background: #2c2c2e;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.7);
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease-calm);
+}
+.notice.is-on {
+  opacity: 1;
+}
+
 /* What a held day opens */
 .hold-menu {
   appearance: none;
@@ -811,6 +839,9 @@ body {
 @media (display-mode: standalone), (display-mode: fullscreen) {
   .day-card {
     bottom: calc(100% - 100vh + env(safe-area-inset-bottom, 0px) + 16px);
+  }
+  .notice {
+    bottom: calc(100% - 100vh + env(safe-area-inset-bottom, 0px) + 24px);
   }
 }
 

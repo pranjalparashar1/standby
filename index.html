@@ -87,12 +87,19 @@
         <div id="graph-list" class="graph-list"></div>
       </div>
       <div class="graph-box">
+        <div class="graph-top">
         <button type="button" class="graph-switch" aria-haspopup="menu" aria-expanded="false">
           <span id="graph-kind"></span>
           <svg viewBox="0 0 11 18" aria-hidden="true">
             <path d="M1.5 6.5l4-4 4 4M1.5 11.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </button>
+          <button id="graph-more" type="button" class="graph-icon-btn" aria-label="Backup" aria-haspopup="menu" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
         <div id="graph-picture" class="graph-picture"></div>
       </div>
     </section>
@@ -156,6 +163,9 @@
 
   <!-- Behind an open menu or card; a tap on it closes them -->
   <div id="veil" class="veil"></div>
+
+  <div id="notice" class="notice" role="status"></div>
+  <input id="restore-input" class="sr-only" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true" />
 
   <script type="module" src="app.js"></script>
 </body>

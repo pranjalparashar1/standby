@@ -76,7 +76,7 @@ export function findActivity(log, id) {
   return log.activities.find((activity) => activity.id === id) ?? null;
 }
 
-function addTo(log, date, id, ms) {
+export function addTo(log, date, id, ms) {
   const day = (log.days[date] ??= {});
   day[id] = (day[id] ?? 0) + ms;
 }
@@ -86,16 +86,23 @@ export function addTime(log, activityId, elapsedMs, endedAtMs) {
   const id = findActivity(log, activityId) ? activityId : NONE;
   const seconds = Math.round(elapsedMs / 1000);
   if (seconds > 0) log.runs.push([Math.round((endedAtMs - elapsedMs) / 1000), seconds, id]);
+  for (const [date, ms] of splitByDay(endedAtMs, elapsedMs)) addTo(log, date, id, ms);
+}
+
+/** The parts of one stretch of time that fell on each day, as [date, ms]. */
+export function splitByDay(endedAtMs, elapsedMs) {
+  const parts = [];
   let endMs = endedAtMs;
   let leftMs = Math.round(elapsedMs);
   while (leftMs > 0) {
     const last = new Date(endMs - 1); // midnight itself belongs to the day before
     const midnightMs = new Date(last.getFullYear(), last.getMonth(), last.getDate()).getTime();
     const ms = Math.min(leftMs, endMs - midnightMs);
-    addTo(log, getLocalDateKey(last), id, ms);
+    parts.push([getLocalDateKey(last), ms]);
     leftMs -= ms;
     endMs = midnightMs;
   }
+  return parts;
 }
 
 export function timeOn(log, id, date) {
