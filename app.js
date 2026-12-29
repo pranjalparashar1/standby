@@ -23,6 +23,7 @@ import {
   todayTotalMs,
   useActivity,
 } from './activities.js';
+import { drawDay, isDayOpen } from './day.js';
 import { drawGraph, isGraphOpen, showGraph, startGraph } from './graph.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
@@ -126,6 +127,7 @@ function recordElapsed(nowMs = Date.now()) {
 function renderTime() {
   el.dailySummary.textContent = `Today · ${formatCumulative(todayTotalMs())}`;
   drawGraph();
+  drawDay();
   // The activity on a paused or finished timer may have been changed or deleted; a running one ticks
   if (timerState.status !== 'running') render(Date.now());
 }
@@ -582,7 +584,7 @@ let resumeCheckId = null;
 let reloadPending = false;
 
 function isSafeToReload() {
-  return getActiveScreen() === 'main' && !pickersInUse && !isOverlayOpen() && !isGraphOpen();
+  return getActiveScreen() === 'main' && !pickersInUse && !isOverlayOpen() && !isDayOpen() && !isGraphOpen();
 }
 
 function reloadIfSafe() {

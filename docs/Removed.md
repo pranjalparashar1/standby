@@ -2,6 +2,14 @@
 
 What was taken out of StandBy, so that it can be found and brought back. No code is kept here: the pull requests show each line, and the commit named in each entry is the last one with the feature. Add an entry, newest first, in the pull request that removes something. Looks removed earlier (Night, Retro, Glass and Liquid) are under "Look" in `PROGRESS.md`, and the counter's goal is in its Changelog at `v1.6.0`.
 
+## The card with every activity's time on a day
+
+- **What it was.** Holding a day on the graph, or Change time while a day was picked, opened a card with hours and minutes to choose for each activity. Any day could be set to an exact time there, also from nothing.
+- **How it worked.** `openHoldMenu` and `openDayCard` in `graph.js`; `onHold` and `ignoreRelease` told a hold from a tap.
+- **Why it went.** The day itself now opens full screen (`day.js`), where time is added, sorted and removed, with Undo. That is the design the owner chose on 2026-12-29.
+- **Built in.** #46 (v1.15.0) and #59 (v1.21.1).
+- **Removed in.** The pull request of v1.23.0. Last version with it: v1.22.0.
+
 ## Goals and the goal calendar
 
 - **What it was.** A goal was a name and an amount of time a day. Under the timer, a calendar showed one goal at a time: a day was grey with no time, in one of three dark yellows on the way, and bright yellow once the goal was reached. A bullseye counted the days that reached it ("3 of 14"), and the month's name opened a year of small months.

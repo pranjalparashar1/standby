@@ -6,6 +6,7 @@
 import { formatCumulative, getLocalDateKey } from './timer-core.js';
 import { buildBackup, readBackup, restoreLog } from './backup.js';
 import { drawTiles } from './calendar.js';
+import { largeTime, openDay } from './day.js';
 import { NONE, NOT_SORTED, activityColor, dayTotal, moveTime, pileOf, runsOf, seriesOf, setTime, spread, timeOn } from './activity-log.js';
 import {
   CHEVRONS,
@@ -14,6 +15,7 @@ import {
   activityName,
   cardHead,
   changeLog,
+  changeWithUndo,
   closeOverlay,
   escapeHtml,
   menuRow,
@@ -23,7 +25,6 @@ import {
   openMenu,
   openOverlay,
   optionsHtml,
-  placeBy,
   range,
   replaceLog,
   say,
@@ -35,7 +36,6 @@ const SAVED_KEY = 'standby_last_backup_v1'; // the day a backup was last saved
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const PICK_MS = 10_000; // how long a day stays picked
-const HOLD_MS = 420;
 const SLIP_PX = 8; // a finger that moves further is dragging, not tapping or holding
 const LEFT = 32; // room for the hours beside the graph
 const RIGHT = 8;
@@ -53,7 +53,7 @@ const el = {
   next: $('graph-next'),
   by: $('graph-by'),
   kind: $('graph-kind'),
-  change: $('graph-change'),
+  open: $('graph-open'),
   more: $('graph-more'),
   time: $('graph-time'),
   list: $('graph-list'),
@@ -308,10 +308,7 @@ export function drawGraph(play = false) {
   const from = kind === 'totals' ? 0 : first; // running totals count from the start, up to what is picked
   const timeOf = (days) => sum(days.slice(from, to + 1));
 
-  const minutes = Math.floor(timeOf(list.find(({ id }) => id === alone)?.days ?? all) / MINUTE);
-  const hours = Math.floor(minutes / 60);
-  el.time.innerHTML =
-    (hours ? `${hours}<small>h</small>` : '') + (minutes % 60 || !hours ? `${minutes % 60}<small>m</small>` : '');
+  el.time.innerHTML = largeTime(timeOf(list.find(({ id }) => id === alone)?.days ?? all));
 
   el.title.textContent = titleText();
   el.by.textContent = byAnchor ? 'Anchors' : 'Activities';
@@ -322,8 +319,9 @@ export function drawGraph(play = false) {
   if (el.title.scrollWidth > el.title.clientWidth) el.title.textContent = titleText().replace(monthName(month), monthName(month, 'short'));
   for (const button of el.kind.children) button.setAttribute('aria-pressed', String(button.dataset.kind === kind));
   el.kind.children[1].textContent = isYear ? 'Each week' : 'Each day';
-  el.change.hidden = picked === null || !canChange(period, picked);
-  el.more.hidden = el.by.parentElement.hidden = !el.change.hidden; // the same place
+  el.open.hidden = picked === null;
+  el.open.textContent = isYear ? 'Open month' : 'Open day';
+  el.more.hidden = el.by.parentElement.hidden = picked !== null; // the same place
   // What each button does, for a screen reader; on screen its place and symbol say it
   const unit = isYear ? 'year' : 'month';
   el.back.setAttribute('aria-label', `Previous ${unit}`);
@@ -368,55 +366,31 @@ function pick(position) {
 }
 
 // =========================================================
-// CORRECTING A DAY
+// OPENING A DAY
 // =========================================================
 
 const dayWords = (key, month = 'long') => new Date(`${key}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month });
 
-/** Whether there is anything to correct on a day: an activity, or time without one. */
-const canChange = ({ dates }, position) =>
-  !isYear && (getLog().activities.length > 0 || timeOn(getLog(), NONE, dates[position]) > 0);
-
-function openHoldMenu(position, x, y) {
-  const key = readPeriod().dates[position];
-  pick(position);
-  clearTimeout(pickTimeoutId); // picked for as long as the menu is up
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'hold-menu';
-  button.textContent = `Change time on ${dayWords(key)}`;
-  button.addEventListener('click', (event) => openDayCard(key, event));
-  openOverlay(button, { onClose: () => pick(null) });
-  placeBy(button, new DOMRect(x, y - 24, 0, 48), { over: true }); // where the finger doesn't cover it
+/** Where a day, or its month in a year, is on screen: its tile, or its line up and down on the graph. */
+function placeOf(date) {
+  const position = Number(isYear ? date.slice(5, 7) : date.slice(8)) - 1;
+  if (kind === 'calendar') return (el.tiles.children[position] ?? el.tiles).getBoundingClientRect();
+  const { left, top, height } = el.picture.getBoundingClientRect();
+  const count = isYear ? 12 : daysIn(year, month);
+  return new DOMRect(left + columnX(position, count) - 4, top + TOP, 8, height - TOP - FOOT);
 }
 
-function openDayCard(key, event) {
-  const log = getLog();
-  const rows = log.activities.map(({ id, name }) => ({ id, name }));
-  if (timeOn(log, NONE, key) > 0) rows.push({ id: NONE, name: NOT_SORTED });
-  const card = document.createElement('form');
-  card.className = 'card day-card';
-  const minutesOf = (id) => Math.floor(timeOn(log, id, key) / MINUTE);
-  card.innerHTML = `${cardHead(dayWords(key))}${rows
-    .map(({ id, name }, i) => {
-      const words = escapeHtml(name);
-      return `<div class="day-row"><span>${words}</span>
-        <label><select name="h${i}" aria-label="${words}, hours">${optionsHtml(range(24), Math.floor(minutesOf(id) / 60))}</select>hr</label>
-        <label><select name="m${i}" aria-label="${words}, minutes">${optionsHtml(range(60), minutesOf(id) % 60)}</select>min</label></div>`;
-    })
-    .join('')}<button type="submit" class="start-btn">Save</button>`;
-  card.addEventListener('submit', (e) => {
-    e.preventDefault();
-    closeOverlay();
-    changeLog((l) => {
-      rows.forEach(({ id }, i) => {
-        const minutes = Number(card.elements[`h${i}`].value) * 60 + Number(card.elements[`m${i}`].value);
-        // Rows left alone keep their seconds
-        if (minutes !== Math.floor(timeOn(l, id, key) / MINUTE)) setTime(l, id, key, minutes * MINUTE);
-      });
-    });
-  });
-  openOverlay(card, { dim: true, event });
+function showDay(date) {
+  clearTimeout(pickTimeoutId); // picked for as long as the day is open
+  openDay(date, () => placeOf(date), () => pick(null));
+}
+
+function showMonth(position) {
+  clearTimeout(pickTimeoutId);
+  picked = null;
+  month = position;
+  isYear = false;
+  drawGraph(true);
 }
 
 // =========================================================
@@ -511,7 +485,7 @@ function openMoveCard(from, event, { to = null, chosenDay = null, minutes = null
     }
     const list = daysChosen();
     closeOverlay();
-    changeLog((l) => moveTime(l, list, from, target, ms));
+    changeWithUndo(`${words(ms)} moved to ${activityName(target) ?? NOT_SORTED}.`, (l) => moveTime(l, list, from, target, ms));
   });
   openOverlay(card, { dim: true, event });
 }
@@ -600,57 +574,25 @@ function move(step) {
   drawGraph(true);
 }
 
+const innerWidthOf = () => el.picture.clientWidth - LEFT - (kind === 'totals' ? NAMES : RIGHT);
+
+/** Where on the graph a day of `count`, or a month of the year, stands. */
+function columnX(position, count) {
+  // A running total stands at the end of its day, a day by itself on its date
+  const part = isYear ? (position + 0.5) / count : kind === 'totals' ? (position + 1) / count : position / (count - 1);
+  return LEFT + part * innerWidthOf();
+}
+
 /** The day, or the month of the year, under a touch; never one that hasn't come yet. */
 function positionAt(event) {
   const period = readPeriod();
-  const width = el.picture.clientWidth - LEFT - (kind === 'totals' ? NAMES : RIGHT);
-  const part = (event.clientX - el.picture.getBoundingClientRect().left - LEFT) / width;
-  // A running total stands at the end of its day, a day by itself on its date
+  const part = (event.clientX - el.picture.getBoundingClientRect().left - LEFT) / innerWidthOf();
   const position = isYear
     ? Math.floor(part * 12)
     : kind === 'totals'
       ? Math.round(part * period.dates.length) - 1
       : Math.round(part * (period.dates.length - 1));
   return Math.max(0, Math.min(lastPick(period), position));
-}
-
-/** The finger that held is still down. Lifting it must not press what has come up under it. */
-function ignoreRelease() {
-  const ignore = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-  };
-  const stop = (event) => {
-    if (event.type === 'pointerup') window.setTimeout(() => document.removeEventListener('click', ignore, true), 80);
-    else document.removeEventListener('click', ignore, true);
-    ['pointerup', 'pointercancel'].forEach((type) => document.removeEventListener(type, stop, true));
-  };
-  document.addEventListener('click', ignore, true);
-  ['pointerup', 'pointercancel'].forEach((type) => document.addEventListener(type, stop, true));
-}
-
-/** Runs `whenHeld` when a finger rests on `element`. Returns whether the touch now ending was such a hold. */
-function onHold(element, whenHeld) {
-  let timeoutId = null;
-  let held = false;
-  let start = null;
-  element.addEventListener('pointerdown', (event) => {
-    clearTimeout(timeoutId);
-    held = false;
-    start = event;
-    timeoutId = window.setTimeout(() => {
-      held = whenHeld(event);
-      if (held) ignoreRelease();
-    }, HOLD_MS);
-  });
-  element.addEventListener('pointermove', (event) => {
-    if (start && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > SLIP_PX) clearTimeout(timeoutId);
-  });
-  // pointercancel is the browser taking the finger over to scroll
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) =>
-    element.addEventListener(type, () => clearTimeout(timeoutId))
-  );
-  return () => held;
 }
 
 /** A tap on `label` opens a menu of two names, with the one in use ticked. `isSecond` says which that is. */
@@ -673,19 +615,19 @@ function showAlone(id) {
   drawGraph();
 }
 
-/** What a row of the list opens. Returns whether there was a row. */
+/** What a row of the list opens. */
 function openRow(event) {
   if (event.target.closest('.graph-sort')) {
-    if (event.type === 'click') openMoveCard(NONE, event);
-    return true;
+    showDay(readPeriod().dates.findLast((date) => timeOn(getLog(), NONE, date) > 0));
+    return;
   }
   const row = event.target.closest('[data-id]');
-  if (!row) return false;
+  if (!row) return;
   const { id } = row.dataset;
   const hasTime = readPeriod().dates.some((date) => timeOn(getLog(), id, date) > 0);
   if (byAnchor && !(id === NONE && hasTime)) {
     showAlone(id);
-    return true;
+    return;
   }
   const name = activityName(id);
   const rows =
@@ -697,7 +639,6 @@ function openRow(event) {
     else if (action === 'move') openMoveCard(id, e);
     else openActivityCard(id, e);
   });
-  return true;
 }
 
 /** `onClose` runs whenever the timer's page is back. */
@@ -740,7 +681,7 @@ export function startGraph(onClose) {
     const [file] = restoreInput.files;
     if (file) restoreBackup(file).finally(() => (restoreInput.value = ''));
   });
-  el.change.addEventListener('click', (event) => openDayCard(readPeriod().dates[picked], event));
+  el.open.addEventListener('click', () => (isYear ? showMonth(picked) : showDay(readPeriod().dates[picked])));
   $('graph-close').addEventListener('click', () => showGraph(false));
   el.back.addEventListener('click', () => move(-1));
   el.next.addEventListener('click', () => move(1));
@@ -769,36 +710,24 @@ export function startGraph(onClose) {
     const tile = event.target.closest('.tile');
     if (!tile) return;
     const position = Number(tile.dataset.position);
-    if (isYear) {
-      month = position;
-      isYear = false;
-      drawGraph(true);
-    } else if (canChange(readPeriod(), position)) openDayCard(readPeriod().dates[position], event);
+    if (isYear) showMonth(position);
+    else showDay(readPeriod().dates[position]);
   });
 
-  // The list: a tap or a hold on an activity opens its menu, a tap on an anchor shows it alone
-  const rowHeld = onHold(el.list, (event) => openRow(event));
-  el.list.addEventListener('click', (event) => {
-    if (!rowHeld()) openRow(event);
-  });
+  // The list: a tap on an activity opens its menu, a tap on an anchor shows it alone
+  el.list.addEventListener('click', openRow);
 
-  // The graph: a tap picks a day, a sideways drag reads day after day, a hold corrects one
+  // The graph: a tap picks a day, a sideways drag reads day after day
   let start = null;
   let before = null;
   let dragging = false;
-  const graphHeld = onHold(el.picture, (event) => {
-    const position = positionAt(event);
-    if (dragging || !canChange(readPeriod(), position)) return false;
-    openHoldMenu(position, event.clientX, event.clientY);
-    return true;
-  });
   el.picture.addEventListener('pointerdown', (event) => {
     start = event;
     before = picked;
     dragging = false;
   });
   el.picture.addEventListener('pointermove', (event) => {
-    if (!start || graphHeld()) return;
+    if (!start) return;
     if (!dragging) {
       if (Math.abs(event.clientX - start.clientX) < SLIP_PX) return;
       dragging = true;
@@ -808,7 +737,7 @@ export function startGraph(onClose) {
   });
   ['pointerup', 'pointercancel'].forEach((type) =>
     el.picture.addEventListener(type, (event) => {
-      if (start && type === 'pointerup' && !dragging && !graphHeld()) {
+      if (start && type === 'pointerup' && !dragging) {
         const position = positionAt(event);
         pick(position === before ? null : position);
       }
