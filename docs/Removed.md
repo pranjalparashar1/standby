@@ -2,6 +2,14 @@
 
 What was taken out of StandBy, so that it can be found and brought back. No code is kept here: the pull requests show each line, and the commit named in each entry is the last one with the feature. Add an entry, newest first, in the pull request that removes something. Looks removed earlier (Night, Retro, Glass and Liquid) are under "Look" in `PROGRESS.md`, and the counter's goal is in its Changelog at `v1.6.0`.
 
+## Tapping `Today` twice to reset the day
+
+- **What it was.** A first tap on `Today` asked "Tap again to reset", and a second within four seconds set the day's total to 0.
+- **How it worked.** `setArmedReset` and `confirmReset` in `app.js`, shared with the stopwatch and the counter.
+- **Why it went.** A tap on `Today` now opens the calendar, where holding a day corrects its time, today's included.
+- **Built in.** #21 (v1.1.0).
+- **Removed in.** #45 (v1.14.0). Last version with it: v1.13.0, commit `f51d651`.
+
 ## The counter, the icon bar and the swipe between pages
 
 - **What it was.** A page beside the timer. A tap anywhere added one, a minus took one back, and a cross reset it in two taps. The number was as large as the screen allowed, everything around it faded while counting, and on its side it had the timer's layout. It kept the screen on for ten minutes after the last tap. Two icons at the top, or a sideways swipe, moved between Timer and Counter, and the app opened on the page used last.

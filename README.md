@@ -4,7 +4,8 @@ A small, dependency-free web app (PWA) that copies the look of the iPhone StandB
 
 ## What it does
 - **Goals**: tap the name above the time to pick what the timer is for, or to make a goal: a name and how long you want to spend on it each day. Each day's time is kept per goal, on the phone only.
-- **Main screen**: one timer. A quiet `Today · Xm` line shows the time you have timed today; tap it twice to reset.
+- **Main screen**: one timer. A quiet `Today · Xm` line shows the time you have timed today.
+- **Calendar**: swipe up, or tap `Today`. Each day gets brighter as it nears the goal and turns bright yellow once it is reached. Tap a day to read it, hold it to correct it, and tap the month's name for the whole year.
 - **Timer**: pick hours, minutes and seconds, then press Start. The screen fills with colour as time passes (from the left in landscape, from the bottom in portrait), and the digits switch colour where the fill passes over them. At the end the readout flashes ten times and stays, with buttons to run it again or close.
 - **Keeps running**: everything is stored with timestamps in `localStorage`, so it survives closing the app. Screen Wake Lock keeps the display on, and the layout shifts by a pixel or two each minute to limit OLED burn-in.
 - **Offline**: the app opens from its own saved copy, with or without a connection.

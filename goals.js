@@ -121,14 +121,14 @@ export function closeOverlay() {
   onClose?.();
 }
 
-/** Put a menu 8px from its button, under it or, near the bottom of the screen, over it. */
-export function placeBy(element, button, align = 'center') {
+/** Put a menu 8px from its button: under it, or over it if asked to or when there is no room below. */
+export function placeBy(element, button, { align = 'center', over = false } = {}) {
   const box = button.getBoundingClientRect();
   const { offsetWidth: width, offsetHeight: height } = element;
   const middle = box.left + box.width / 2;
   const wanted = align === 'center' ? middle - width / 2 : box.left;
   const left = Math.max(16, Math.min(window.innerWidth - width - 16, wanted));
-  const isUnder = box.bottom + 8 + height <= window.innerHeight - 12;
+  const isUnder = !over && box.bottom + 8 + height <= window.innerHeight - 12;
   element.style.left = `${left}px`;
   element.style.top = `${isUnder ? box.bottom + 8 : Math.max(12, box.top - 8 - height)}px`;
   element.style.transformOrigin = `${middle - left}px ${isUnder ? 0 : 100}%`;
@@ -148,7 +148,7 @@ function openGoalMenu(button, event) {
     '<hr />' +
     row('new', PLUS, 'New goal');
   openOverlay(menu, { opener: button, event });
-  placeBy(menu, button, button.dataset.align);
+  placeBy(menu, button, { align: button.dataset.align });
   menu.addEventListener('click', (e) => {
     const id = e.target.closest('[data-id]')?.dataset.id;
     if (!id) return;

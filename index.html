@@ -21,38 +21,88 @@
 </head>
 <body>
   <!-- =========================================================
-       MAIN VIEW: how long, Start, and the subtle daily total
+       MAIN VIEW: two pages, one under the other. The timer's (goal, how
+       long, Start, Today) and the calendar's
        ========================================================= -->
   <main id="setup-view" class="setup-view" aria-label="StandBy">
-    <div class="setup-inner">
-      <button type="button" class="goal-btn" aria-haspopup="menu" aria-expanded="false"></button>
+    <section class="timer-page" aria-label="Timer">
+      <div class="setup-inner">
+        <button type="button" class="goal-btn" aria-haspopup="menu" aria-expanded="false"></button>
 
-      <div id="timer-setup-panel" class="picker-row" role="group" aria-label="Timer Duration">
-        <label class="picker-col">
-          <select id="select-hours" aria-label="Hours"></select>
-          <span class="picker-unit">hr</span>
-        </label>
-        <label class="picker-col">
-          <select id="select-minutes" aria-label="Minutes"></select>
-          <span class="picker-unit">min</span>
-        </label>
-        <label class="picker-col">
-          <select id="select-seconds" aria-label="Seconds"></select>
-          <span class="picker-unit">sec</span>
-        </label>
+        <div id="timer-setup-panel" class="picker-row" role="group" aria-label="Timer Duration">
+          <label class="picker-col">
+            <select id="select-hours" aria-label="Hours"></select>
+            <span class="picker-unit">hr</span>
+          </label>
+          <label class="picker-col">
+            <select id="select-minutes" aria-label="Minutes"></select>
+            <span class="picker-unit">min</span>
+          </label>
+          <label class="picker-col">
+            <select id="select-seconds" aria-label="Seconds"></select>
+            <span class="picker-unit">sec</span>
+          </label>
+        </div>
+
+        <button id="start-btn" type="button" class="start-btn">Start</button>
       </div>
 
-      <button id="start-btn" type="button" class="start-btn">Start</button>
-    </div>
+      <button
+        id="daily-summary"
+        type="button"
+        class="daily-summary"
+      >
+        Today · 0m
+      </button>
+    </section>
 
-    <button
-      id="daily-summary"
-      type="button"
-      data-reset="daily"
-      class="daily-summary"
-    >
-      Today · 0m
-    </button>
+    <!-- Under the timer: a swipe up or a tap on Today -->
+    <section id="calendar" class="calendar" aria-label="Calendar">
+      <div class="cal-side">
+        <div class="cal-top">
+          <button type="button" class="goal-btn" data-align="start" aria-haspopup="menu" aria-expanded="false"></button>
+          <button id="cal-close" type="button" class="cal-icon-btn" aria-label="Back to the timer">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+        <div class="cal-reading">
+          <div id="cal-time" class="cal-time" aria-live="polite"></div>
+          <button id="cal-amount" type="button" class="cal-amount"></button>
+        </div>
+      </div>
+
+      <div class="cal-box">
+        <div class="cal-head">
+          <button id="cal-back" type="button" class="cal-icon-btn" aria-label="The year before" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <button id="cal-title" type="button" class="cal-title" aria-expanded="false"></button>
+          <button id="cal-next" type="button" class="cal-icon-btn" aria-label="The year after" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <span id="cal-count" class="cal-count" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12.6 3.8A9.2 9.2 0 1 0 20.2 11.4M11.4 8.6A4.4 4.4 0 1 0 15.4 12.6M11 13L18.2 5.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              <path d="M17 7V3.8L20.2.6v3.2h3.2L20.2 7z" fill="currentColor" stroke="currentColor" stroke-linejoin="round" />
+            </svg>
+            <span id="cal-count-text"></span>
+          </span>
+        </div>
+        <div class="cal-body">
+          <div class="cal-month">
+            <div class="cal-week" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+            <div id="cal-grid" class="cal-grid"></div>
+          </div>
+          <div id="cal-year" class="cal-year"></div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- =========================================================

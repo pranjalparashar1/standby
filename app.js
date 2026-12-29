@@ -7,15 +7,14 @@ import {
   resumeTimerState,
   readTimerState,
   getLastActiveMs,
-  getLocalDateKey,
   computeUnloggedElapsedMs,
   formatCumulative,
 } from './timer-core.js';
-import { currentGoal, goalName, isOverlayOpen, logTime, nudge, startGoals, todayTotalMs, changeLog } from './goals.js';
+import { currentGoal, goalName, isOverlayOpen, logTime, nudge, renderGoals, startGoals, todayTotalMs } from './goals.js';
+import { drawCalendar, isCalendarOpen, showCalendar, startCalendar } from './calendar.js';
 
 const DEFAULT_DURATION_MS = 25 * 60 * 1000;
 const DONE_AWAKE_MS = 10 * 60 * 1000; // how long a finished timer keeps the screen on
-const CONFIRM_MS = 4000; // how long a first tap on a reset waits for the second
 
 let timerState = loadTimerState();
 let wakeLock = null;
@@ -29,8 +28,6 @@ let lastDigitsText = '';
 let lastLabelText = '';
 let lastButtonMode = '';
 let pickersInUse = false;
-let armedReset = null;
-let armedResetTimeoutId = null;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -111,9 +108,9 @@ function recordElapsed(nowMs = Date.now()) {
   timerState = { ...timerState, loggedMs: (timerState.loggedMs ?? 0) + deltaMs };
 }
 
-function renderDailySummary() {
-  el.dailySummary.textContent =
-    armedReset === 'daily' ? 'Tap again to reset' : `Today · ${formatCumulative(todayTotalMs())}`;
+function renderTime() {
+  el.dailySummary.textContent = `Today · ${formatCumulative(todayTotalMs())}`;
+  drawCalendar();
 }
 
 // =========================================================
@@ -189,7 +186,6 @@ function syncView() {
   el.standbyView.classList.toggle('hidden', screen !== 'timer');
 
   if (screen === 'main') {
-    renderDailySummary();
     reloadIfSafe();
   }
 }
@@ -438,25 +434,6 @@ function pulse(buttonIndex) {
   });
 }
 
-// Resets take two taps: the first turns the label into the question, the second does it.
-// Anything else tapped, or four seconds, puts the label back.
-function setArmedReset(name) {
-  clearTimeout(armedResetTimeoutId);
-  if (armedReset === name) return;
-  armedReset = name;
-  if (name) armedResetTimeoutId = window.setTimeout(() => setArmedReset(null), CONFIRM_MS);
-  renderDailySummary();
-}
-
-function confirmReset(name, reset) {
-  if (armedReset !== name) {
-    setArmedReset(name);
-    return;
-  }
-  setArmedReset(null);
-  reset();
-}
-
 // =========================================================
 // SETUP & BOOT
 // =========================================================
@@ -497,15 +474,6 @@ function startBurnInShift() {
 }
 
 function bindEvents() {
-  document.addEventListener(
-    'click',
-    (event) => {
-      const button = event.target.closest?.('button');
-      if (armedReset && button?.dataset.reset !== armedReset) setArmedReset(null);
-    },
-    true
-  );
-
   // A duration being chosen would be lost in an update reload, so note when one is
   [el.selectHours, el.selectMinutes, el.selectSeconds].forEach((select) => {
     ['focus', 'change'].forEach((type) => {
@@ -538,16 +506,12 @@ function bindEvents() {
     cancelAndExit();
   });
 
-  // Daily cumulative summary
-  el.dailySummary.addEventListener('click', () => {
-    if (todayTotalMs() === 0) return;
-    confirmReset('daily', () => changeLog((log) => delete log.days[getLocalDateKey()]));
-  });
+  el.dailySummary.addEventListener('click', () => showCalendar(true));
 
   document.addEventListener('visibilitychange', () => {
     syncWakeLock();
     if (document.visibilityState === 'visible') {
-      renderDailySummary();
+      renderGoals(); // it may be another day by now
       refresh();
     }
   });
@@ -573,7 +537,7 @@ let resumeCheckId = null;
 let reloadPending = false;
 
 function isSafeToReload() {
-  return getActiveScreen() === 'main' && !pickersInUse && !isOverlayOpen();
+  return getActiveScreen() === 'main' && !pickersInUse && !isOverlayOpen() && !isCalendarOpen();
 }
 
 function reloadIfSafe() {
@@ -617,7 +581,8 @@ function registerServiceWorker() {
 }
 
 populateSelects();
-startGoals(renderDailySummary);
+startCalendar(reloadIfSafe);
+startGoals(renderTime);
 if (timerState.status === 'paused') {
   recordElapsed(); // paused in a version that only counted at the end
   saveTimerState();

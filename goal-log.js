@@ -103,3 +103,17 @@ export function deleteGoal(log, id) {
   }
   if (log.on === id) log.on = log.goals[0]?.id ?? NO_GOAL;
 }
+
+/** Set the time spent on a day by hand. */
+export function setTime(log, id, date, ms) {
+  const day = (log.days[date] ??= {});
+  if (ms > 0) day[id] = ms;
+  else delete day[id];
+}
+
+/** How far a day came towards a goal: 0 no time, 1 to 3 the thirds of the way, 4 reached. */
+export function shadeOn(log, goal, date) {
+  const part = timeOn(log, goal.id, date) / amountOn(goal, date);
+  if (part >= 1) return 4;
+  return part > 0 ? Math.floor(part * 3) + 1 : 0;
+}
