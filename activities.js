@@ -43,6 +43,7 @@ const button = document.getElementById('activity-btn');
 const veil = document.getElementById('veil');
 const notice = document.getElementById('notice');
 let noticeTimeoutId = null;
+let undoOffered = null; // what the message's Undo does
 let log = loadLog();
 let whenChanged = () => {};
 let overlay = null; // the open menu or card: { element, opener, byKeyboard, onClose }
@@ -77,21 +78,35 @@ function loadLog() {
   }
 }
 
-/** Change the log with `change`, save it and draw everything that shows it. */
+/** Change the log with `change`, save it and draw everything that shows it. Returns whether it was saved. */
 export function changeLog(change) {
+  dropUndo();
   change(log);
+  let isSaved = true;
   try {
     localStorage.setItem(LOG_KEY, JSON.stringify(log));
   } catch {
+    isSaved = false;
     // Still counted for as long as the app stays open, and in a backup saved until then
     say('StandBy couldn’t save your time on this phone. Save a backup before you close StandBy.', 10_000);
   }
   renderActivities();
+  return isSaved;
+}
+
+/**
+ * Change the log and offer Undo, which puts the whole log back as it was. Any other change takes the
+ * offer away, so undoing can never cost time that was counted since.
+ */
+export function changeWithUndo(words, change) {
+  const before = structuredClone(log);
+  if (changeLog(change)) say(words, 6000, () => changeLog((l) => Object.assign(l, before)));
 }
 
 /** Put another log in place of this one. Throws, and changes nothing, when the phone can't save it. */
 export function replaceLog(next) {
   localStorage.setItem(LOG_KEY, JSON.stringify(next));
+  dropUndo();
   log = next;
   renderActivities();
 }
@@ -143,12 +158,12 @@ export function closeOverlay() {
   onClose?.();
 }
 
-/** Put a menu 8px from what it belongs to: under it, or over it if asked to or when there is no room below. */
-export function placeBy(element, box, { over = false } = {}) {
+/** Put a menu 8px from what it belongs to: under it, or over it when there is no room below. */
+function placeBy(element, box) {
   const { offsetWidth: width, offsetHeight: height } = element;
   const middle = box.left + box.width / 2;
   const left = Math.max(16, Math.min(window.innerWidth - width - 16, middle - width / 2));
-  const isUnder = !over && box.bottom + 8 + height <= window.innerHeight - 12;
+  const isUnder = box.bottom + 8 + height <= window.innerHeight - 12;
   element.style.left = `${left}px`;
   element.style.top = `${isUnder ? box.bottom + 8 : Math.max(12, box.top - 8 - height)}px`;
   element.style.transformOrigin = `${middle - left}px ${isUnder ? 0 : 100}%`;
@@ -248,15 +263,10 @@ export function openActivityCard(id, event, whenMade = () => {}) {
     changeLog((l) => saveActivity(l, id, words, anchors));
     if (!activity) whenMade(log.on);
   });
-  card.querySelector('.card-delete')?.addEventListener('click', ({ target }) => {
-    if (target.dataset.armed) {
-      closeOverlay();
-      changeLog((l) => deleteActivity(l, id));
-    } else {
-      target.dataset.armed = 'true';
-      const hasTime = Object.values(log.days).some((day) => day[id]);
-      target.textContent = `Tap again to delete.${hasTime ? ' Its time stays, as Not sorted.' : ''}`;
-    }
+  card.querySelector('.card-delete')?.addEventListener('click', () => {
+    const hasTime = Object.values(log.days).some((day) => day[id]);
+    closeOverlay();
+    changeWithUndo(`${activity.name} deleted.${hasTime ? ' Its time is Not sorted now.' : ''}`, (l) => deleteActivity(l, id));
   });
   // Safari moves the whole page to centre a tapped field, also one already in sight. Focused here,
   // within the same tap, it leaves the page alone.
@@ -271,12 +281,23 @@ export function openActivityCard(id, event, whenMade = () => {}) {
   if (!activity) name.focus({ preventScroll: true });
 }
 
-/** A short message at the bottom of the screen. */
-export function say(words, ms = 4000) {
+/** A short message at the bottom of the screen, with an Undo button when `undo` is given. */
+export function say(words, ms = 4000, undo = null) {
   clearTimeout(noticeTimeoutId);
-  notice.textContent = words;
+  undoOffered = undo;
+  notice.innerHTML = `<span>${escapeHtml(words)}</span>${undo ? '<button type="button">Undo</button>' : ''}`;
+  notice.classList.toggle('has-undo', undo !== null);
   notice.classList.add('is-on');
-  noticeTimeoutId = window.setTimeout(() => notice.classList.remove('is-on'), ms);
+  noticeTimeoutId = window.setTimeout(hideNotice, ms);
+}
+
+function hideNotice() {
+  undoOffered = null;
+  notice.classList.remove('is-on');
+}
+
+function dropUndo() {
+  if (undoOffered) hideNotice();
 }
 
 /** A short shake, for something that is still missing. */
@@ -298,6 +319,9 @@ export function startActivities(onChange) {
     if (log.activities.length) openActivityMenu(button, event, log.on, useActivity);
     else openActivityCard(null, event);
   });
+  notice.addEventListener('click', (event) => {
+    if (event.target.closest('button')) undoOffered?.();
+  });
   // Only a press that began on the veil closes, not the end of a hold that brought it up
   let pressedOn = null;
   document.addEventListener('pointerdown', (e) => (pressedOn = e.target), true);
@@ -310,6 +334,7 @@ export function startActivities(onChange) {
   // Another window of the app changed the log
   window.addEventListener('storage', (e) => {
     if (e.key !== LOG_KEY) return;
+    dropUndo();
     log = loadLog();
     renderActivities();
   });
