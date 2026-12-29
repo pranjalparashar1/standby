@@ -3,6 +3,7 @@
  * Each day by itself, where a line breaks on a day without any time, or as running totals. Drag along it to read a day, hold a day to correct it.
  */
 import { formatCumulative, getLocalDateKey } from './timer-core.js';
+import { buildBackup, readBackup, restoreLog } from './backup.js';
 import { NONE, activityColor, moveTime, runsOf, seriesOf, setTime, spread, timeOn } from './activity-log.js';
 import {
   CHEVRONS,
@@ -21,9 +22,12 @@ import {
   optionsHtml,
   placeBy,
   range,
+  replaceLog,
+  say,
 } from './activities.js';
 
 const VIEW_KEY = 'standby_graph_v1';
+const SAVED_KEY = 'standby_last_backup_v1'; // the day a backup was last saved
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const PICK_MS = 10_000; // how long a day stays picked
@@ -459,6 +463,70 @@ function openMoveCard(from, event, { to = null, chosenDay = null, minutes = null
 }
 
 // =========================================================
+// BACKUP
+// =========================================================
+
+function lastSaved() {
+  try {
+    return localStorage.getItem(SAVED_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Through the phone's share sheet, or as a download where there is none. */
+async function handOver(file) {
+  if (navigator.canShare?.({ files: [file] })) {
+    await navigator.share({ files: [file] });
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+async function saveBackup() {
+  const today = getLocalDateKey();
+  try {
+    await handOver(new File([buildBackup(getLog())], `StandBy backup ${today}.json`, { type: 'application/json' }));
+  } catch (error) {
+    if (error?.name !== 'AbortError') say('Couldn’t save the backup. Try again.'); // AbortError: the share sheet was closed
+    return;
+  }
+  try {
+    localStorage.setItem(SAVED_KEY, today);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+const countText = (n, word, words) => `${n} ${n === 1 ? word : words}`;
+
+async function restoreBackup(file) {
+  try {
+    const { log, days, activities } = restoreLog(getLog(), readBackup(await file.text()));
+    if (days || activities) replaceLog(log);
+    const added = [days && countText(days, 'day', 'days'), activities && countText(activities, 'activity', 'activities')];
+    say(days || activities ? `Restored ${added.filter(Boolean).join(' and ')}.` : 'This phone already has everything in that backup.');
+  } catch ({ reason, name }) {
+    const words =
+      reason === 'not-backup'
+        ? 'That file isn’t a StandBy backup.'
+        : reason === 'newer'
+          ? 'That backup is from a newer StandBy. Close StandBy, open it again, then try once more.'
+          : name === 'QuotaExceededError'
+            ? 'There isn’t room on this phone for that backup.'
+            : 'Couldn’t read that file. Nothing was changed.';
+    say(words, 6000);
+  }
+}
+
+// =========================================================
 // OPENING, CLOSING AND TOUCHES
 // =========================================================
 
@@ -601,6 +669,20 @@ export function startGraph(onClose) {
   window.addEventListener('resize', () => showGraph(isOpen, false));
   new ResizeObserver(() => drawGraph()).observe(el.picture);
 
+  const more = $('graph-more');
+  const restoreInput = $('restore-input');
+  more.addEventListener('click', (event) => {
+    const saved = lastSaved();
+    const when = saved ? `<small>${dayWords(saved, 'short')}</small>` : '';
+    openMenu(more, event, menuRow('save', '', 'Save a backup', when) + menuRow('restore', '', 'Restore from backup'), (id) => {
+      if (id === 'save') saveBackup();
+      else restoreInput.click();
+    });
+  });
+  restoreInput.addEventListener('change', () => {
+    const [file] = restoreInput.files;
+    if (file) restoreBackup(file).finally(() => (restoreInput.value = ''));
+  });
   $('graph-close').addEventListener('click', () => showGraph(false));
   el.back.addEventListener('click', () => move(-1));
   el.next.addEventListener('click', () => move(1));

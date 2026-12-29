@@ -41,6 +41,8 @@ export const range = (count, step = 1) => Array.from({ length: count }, (_, i) =
 
 const button = document.getElementById('activity-btn');
 const veil = document.getElementById('veil');
+const notice = document.getElementById('notice');
+let noticeTimeoutId = null;
 let log = loadLog();
 let whenChanged = () => {};
 let overlay = null; // the open menu or card: { element, opener, byKeyboard, onClose }
@@ -83,6 +85,13 @@ export function changeLog(change) {
   } catch {
     // Ignore storage errors
   }
+  renderActivities();
+}
+
+/** Put another log in place of this one. Throws, and changes nothing, when the phone can't save it. */
+export function replaceLog(next) {
+  localStorage.setItem(LOG_KEY, JSON.stringify(next));
+  log = next;
   renderActivities();
 }
 
@@ -254,6 +263,14 @@ export function openActivityCard(id, event, whenMade = () => {}) {
 
   openOverlay(card, { dim: true, event });
   if (!activity) name.focus({ preventScroll: true });
+}
+
+/** A short message at the bottom of the screen. */
+export function say(words, ms = 4000) {
+  clearTimeout(noticeTimeoutId);
+  notice.textContent = words;
+  notice.classList.add('is-on');
+  noticeTimeoutId = window.setTimeout(() => notice.classList.remove('is-on'), ms);
 }
 
 /** A short shake, for something that is still missing. */
