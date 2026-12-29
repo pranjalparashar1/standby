@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addTime, amountOn, dayTotal, deleteGoal, logFromDaily, readLog, saveGoal, timeOn } from '../goal-log.js';
+import { addTime, amountOn, dayTotal, deleteGoal, logFromDaily, readLog, saveGoal, setTime, shadeOn, timeOn } from '../goal-log.js';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -67,4 +67,16 @@ test('1.13.0: a damaged entry in the saved log is left out and the rest is kept'
   assert.deepEqual(log.goals, [{ id: 'a', name: 'Study', set: [['2026-12-20', HOUR]] }]);
   assert.equal(log.on, 'none');
   assert.deepEqual(log.days, { '2026-12-28': { a: HOUR, none: MIN } });
+});
+
+test('1.14.0: a day is in one of three shades on the way to the goal, and bright only once it is reached', () => {
+  const log = study();
+  const [goal] = log.goals;
+  const at = (ms) => {
+    setTime(log, 'a', '2026-12-29', ms);
+    return shadeOn(log, goal, '2026-12-29');
+  };
+  assert.deepEqual([0, 1, HOUR - 1, HOUR, 2 * HOUR, 3 * HOUR - 1, 3 * HOUR, 5 * HOUR].map(at), [0, 1, 1, 2, 3, 3, 4, 4]);
+  at(0);
+  assert.deepEqual(log.days['2026-12-29'], {});
 });

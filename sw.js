@@ -13,6 +13,7 @@ const ASSETS = [
   './timer-core.js',
   './goal-log.js',
   './goals.js',
+  './calendar.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-180.png',
