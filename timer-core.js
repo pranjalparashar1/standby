@@ -4,7 +4,7 @@
  */
 
 export const STORAGE_KEY = 'standby_timer_state_v2';
-export const DAILY_KEY = 'standby_daily_total_v1';
+export const DAILY_KEY = 'standby_daily_total_v1'; // before v1.13.0; only read, by goals.js
 
 /**
  * Format remaining milliseconds for StandBy display.
@@ -164,20 +164,6 @@ export function getLocalDateKey(date = new Date()) {
 export function getLastActiveMs(state, nowMs = Date.now()) {
   if (state?.status === 'paused') return Math.min(nowMs, state.pausedAtMs ?? nowMs);
   return Math.min(nowMs, state?.endTimeMs ?? nowMs);
-}
-
-/**
- * Add timed milliseconds that ended at `endedAtMs` to the saved day { date, totalMs }.
- * Only the part after that day's midnight counts, and an earlier day never replaces a later one.
- */
-export function addToDailyTotal(saved, elapsedMs, endedAtMs) {
-  const ended = new Date(endedAtMs);
-  const date = getLocalDateKey(ended);
-  if (saved && saved.date > date) return saved;
-  const midnightMs = new Date(ended.getFullYear(), ended.getMonth(), ended.getDate()).getTime();
-  const counted = Math.min(Math.max(0, elapsedMs), endedAtMs - midnightMs);
-  const before = saved?.date === date ? saved.totalMs : 0;
-  return { date, totalMs: Math.round(before + counted) };
 }
 
 /**

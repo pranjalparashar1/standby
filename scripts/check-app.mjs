@@ -14,11 +14,19 @@ if (!manifest.name || manifest.display !== 'standalone') errors.push('manifest.w
 const sw = read('sw.js');
 if (!sw.includes("'__BUILD__'")) errors.push('sw.js has lost its __BUILD__ placeholder');
 const shell = [...sw.matchAll(/^ {2}'\.\/([^']+)',$/gm)].map((m) => m[1]);
+// Every file app.js imports, and what those import
+function importsOf(file, found = new Set()) {
+  if (!fs.existsSync(file)) return found;
+  for (const [, name] of read(file).matchAll(/from '\.\/([^']+)'/g)) {
+    if (!found.has(name)) importsOf(name, found.add(name));
+  }
+  return found;
+}
 const needed = [
   'index.html',
   'app.js',
   ...[...read('index.html').matchAll(/(?:href|src)="([^"#:]+)"/g)].map((m) => m[1]),
-  ...[...read('app.js').matchAll(/from '\.\/([^']+)'/g)].map((m) => m[1]),
+  ...importsOf('app.js'),
   ...manifest.icons.map((icon) => icon.src),
 ];
 for (const file of new Set(needed)) {
@@ -45,7 +53,7 @@ if (newest !== version) errors.push(`The newest versioned Changelog entry is v${
 const { BASE } = process.env;
 if (BASE) {
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
-  const shipped = /^(index\.html|styles\.css|app\.js|timer-core\.js|sw\.js|manifest\.webmanifest|icons\/)/;
+  const shipped = /^([\w-]+\.(html|css|js|webmanifest)$|icons\/)/;
   const changed = git('diff', '--name-only', `${BASE}...HEAD`).split('\n').filter((f) => shipped.test(f));
   const before = JSON.parse(git('show', `${BASE}:package.json`)).version;
   const [a, b, c] = before.split('.').map(Number);

@@ -25,6 +25,8 @@
        ========================================================= -->
   <main id="setup-view" class="setup-view" aria-label="StandBy">
     <div class="setup-inner">
+      <button type="button" class="goal-btn" aria-haspopup="menu" aria-expanded="false"></button>
+
       <div id="timer-setup-panel" class="picker-row" role="group" aria-label="Timer Duration">
         <label class="picker-col">
           <select id="select-hours" aria-label="Hours"></select>
@@ -102,6 +104,9 @@
       </div>
     </div>
   </section>
+
+  <!-- Behind an open menu or card; a tap on it closes them -->
+  <div id="veil" class="veil"></div>
 
   <script type="module" src="app.js"></script>
 </body>
