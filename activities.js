@@ -180,7 +180,7 @@ export function openActivityCard(id, event, whenMade = () => {}) {
       (a) =>
         `<button type="button" data-anchor="${a.id}"><i style="background:${anchorColor(a.id)}"></i><b>${a.id}</b><span>${a.name}</span></button>`
     ).join('')}</div>
-    <button type="submit" class="start-btn">Save</button>
+    <button type="submit" class="start-btn">${activity ? 'Save' : 'Add activity'}</button>
     ${activity ? '<button type="button" class="card-plain">Delete activity</button>' : ''}`;
   const { name } = card.elements;
 
@@ -213,7 +213,8 @@ export function openActivityCard(id, event, whenMade = () => {}) {
       changeLog((l) => deleteActivity(l, id));
     } else {
       target.dataset.armed = 'true';
-      target.textContent = 'Tap again to delete';
+      const hasTime = Object.values(log.days).some((day) => day[id]);
+      target.textContent = `Tap again to delete.${hasTime ? ' Its time stays, with no activity set.' : ''}`;
     }
   });
   // Safari moves the whole page to centre a tapped field, also one already in sight. Focused here,

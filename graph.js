@@ -239,6 +239,8 @@ function totalsSvg(period, w, h) {
   return `${rulesSvg(max / HOUR, y, width)}${marker}${lines}${coverSvg(w, base)}<g class="graph-ends">${dots}${names}</g>${datesSvg(dates.length, dateAt, h)}`;
 }
 
+const sayBoth = (words, action) => `${words}, ${action}`;
+
 function titleText() {
   if (picked === null) return isYear ? year : monthName(month);
   if (totals && picked > 0) {
@@ -268,7 +270,21 @@ export function drawGraph(play = false) {
   el.back.classList.toggle('is-away', picked !== null);
   el.next.hidden = picked !== null || isLatest;
   el.by.textContent = byAnchor ? 'Anchors' : 'Activities';
-  el.kind.textContent = totals ? 'Running totals' : isYear ? 'Each week' : 'Each day';
+  const single = isYear ? 'Each week' : 'Each day';
+  el.kind.textContent = totals ? 'Running totals' : single;
+  // What each button does, for a screen reader; on screen its place and symbol say it
+  const unit = isYear ? 'year' : 'month';
+  el.back.setAttribute('aria-label', `Previous ${unit}`);
+  el.next.setAttribute('aria-label', `Next ${unit}`);
+  el.title.setAttribute(
+    'aria-label',
+    sayBoth(el.title.textContent, picked !== null ? `back to the whole ${unit}` : isYear ? 'show one month' : 'show the year')
+  );
+  el.by.parentElement.setAttribute('aria-label', sayBoth(el.by.textContent, byAnchor ? 'show activities' : 'show anchors'));
+  el.kind.parentElement.setAttribute(
+    'aria-label',
+    sayBoth(el.kind.textContent, `show ${(totals ? single : 'running totals').toLowerCase()}`)
+  );
 
   el.list.innerHTML = list
     .map(
@@ -305,7 +321,7 @@ function openHoldMenu(position, x, y) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'hold-menu';
-  button.textContent = `Change ${dayWords(key)}`;
+  button.textContent = `Change time on ${dayWords(key)}`;
   button.addEventListener('click', (event) => openDayCard(key, event));
   openOverlay(button, { onClose: () => pick(null) });
   placeBy(button, new DOMRect(x, y - 24, 0, 48), { over: true }); // where the finger doesn't cover it
@@ -314,7 +330,7 @@ function openHoldMenu(position, x, y) {
 function openDayCard(key, event) {
   const log = getLog();
   const rows = log.activities.map(({ id, name }) => ({ id, name }));
-  if (timeOn(log, NONE, key) > 0) rows.push({ id: NONE, name: 'No activity' });
+  if (timeOn(log, NONE, key) > 0) rows.push({ id: NONE, name: 'No activity set' });
   const card = document.createElement('form');
   card.className = 'card day-card';
   const minutesOf = (id) => Math.floor(timeOn(log, id, key) / MINUTE);

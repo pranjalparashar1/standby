@@ -168,7 +168,7 @@ export function seriesOf(log, dates, byAnchor) {
         .sort((a, b) => rank(a) - rank(b))
         .map(({ id, name }) => series(id, name, activityColor(log, id), [id]));
   const loose = byAnchor ? log.activities.filter(({ anchors }) => !anchors.length).map(({ id }) => id) : [];
-  const rest = series(NONE, byAnchor ? 'No anchor' : 'No activity', NONE_COLOR, [...loose, NONE]);
+  const rest = series(NONE, byAnchor ? 'No anchor' : 'No activity set', NONE_COLOR, [...loose, NONE]);
   if (rest.total > 0) list.push(rest);
   return { list, all: dates.map((date) => dayTotal(log, date)) };
 }
