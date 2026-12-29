@@ -3,13 +3,11 @@
 A small, dependency-free web app (PWA) that copies the look of the iPhone StandBy timer, so you can use it without plugging your phone in.
 
 ## What it does
-- **Main screen**: swipe or tap the icons to move between Timer and Counter. A quiet `Today · Xm` line shows the time you have timed today; tap it twice to reset. Resetting the counter takes two taps as well.
+- **Main screen**: one timer. A quiet `Today · Xm` line shows the time you have timed today; tap it twice to reset.
 - **Timer**: pick hours, minutes and seconds, then press Start. The screen fills with colour as time passes (from the left in landscape, from the bottom in portrait), and the digits switch colour where the fill passes over them. At the end the readout flashes ten times and stays, with buttons to run it again or close.
-- **Counter**: the page is the full screen. Tap anywhere to count.
-- **On its side**: the counter looks like the timer: two round buttons at the bottom left and the number beside them. The cross resets (two taps), the same as upright, and brings the icons back.
 - **Keeps running**: everything is stored with timestamps in `localStorage`, so it survives closing the app. Screen Wake Lock keeps the display on, and the layout shifts by a pixel or two each minute to limit OLED burn-in.
 - **Offline**: the app opens from its own saved copy, with or without a connection.
-- **Automatic updates**: a new version is picked up the next time you open the app or switch back to it, and it reloads into it when nothing is running. There is no need to remove it from the Home Screen and add it again.
+- **Automatic updates**: a new version is picked up the next time you open the app or switch back to it, and it reloads into it when no timer is running. There is no need to remove it from the Home Screen and add it again.
 
 ## Add to iPhone Home Screen
 1. Open `https://pranjalparashar1.github.io/standby/` in **Safari** on iPhone.

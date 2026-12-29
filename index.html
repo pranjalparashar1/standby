@@ -21,101 +21,26 @@
 </head>
 <body>
   <!-- =========================================================
-       MAIN VIEW: Top mode bar + native horizontal swipe pager
-       (Timer | Counter) + subtle bottom daily total
+       MAIN VIEW: how long, Start, and the subtle daily total
        ========================================================= -->
   <main id="setup-view" class="setup-view" aria-label="StandBy">
-    <nav class="mode-bar" role="tablist" aria-label="Mode">
-      <button
-        type="button"
-        class="mode-btn is-active"
-        role="tab"
-        aria-selected="true"
-        aria-label="Timer"
-        data-mode="timer"
-      >
-        <svg class="mode-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d="M12 3.5a8.5 8.5 0 1 1-6.01 2.49"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.1"
-            stroke-linecap="round"
-          />
-          <path
-            d="M12 12l3.8-3.8"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-            stroke-linecap="round"
-          />
-          <circle cx="12" cy="12" r="1.4" fill="currentColor" />
-        </svg>
-      </button>
+    <div class="setup-inner">
+      <div id="timer-setup-panel" class="picker-row" role="group" aria-label="Timer Duration">
+        <label class="picker-col">
+          <select id="select-hours" aria-label="Hours"></select>
+          <span class="picker-unit">hr</span>
+        </label>
+        <label class="picker-col">
+          <select id="select-minutes" aria-label="Minutes"></select>
+          <span class="picker-unit">min</span>
+        </label>
+        <label class="picker-col">
+          <select id="select-seconds" aria-label="Seconds"></select>
+          <span class="picker-unit">sec</span>
+        </label>
+      </div>
 
-      <button
-        type="button"
-        class="mode-btn"
-        role="tab"
-        aria-selected="false"
-        aria-label="Counter"
-        data-mode="counter"
-      >
-        <svg class="mode-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d="M12 4.5v8M8 8.5h8M8 18h8"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.3"
-            stroke-linecap="round"
-          />
-        </svg>
-      </button>
-    </nav>
-
-    <div id="mode-pager" class="mode-pager" aria-label="Modes">
-      <!-- Slide 1: Timer -->
-      <section class="mode-slide" data-mode="timer" aria-label="Timer">
-        <div class="setup-inner">
-          <div id="timer-setup-panel" class="picker-row" role="group" aria-label="Timer Duration">
-            <label class="picker-col">
-              <select id="select-hours" aria-label="Hours"></select>
-              <span class="picker-unit">hr</span>
-            </label>
-            <label class="picker-col">
-              <select id="select-minutes" aria-label="Minutes"></select>
-              <span class="picker-unit">min</span>
-            </label>
-            <label class="picker-col">
-              <select id="select-seconds" aria-label="Seconds"></select>
-              <span class="picker-unit">sec</span>
-            </label>
-          </div>
-
-          <button id="start-btn" type="button" class="start-btn">Start</button>
-        </div>
-      </section>
-
-      <!-- Slide 2: Counter (the page is the full screen; a tap anywhere counts) -->
-      <section class="mode-slide mode-slide-full" data-mode="counter" aria-label="Counter">
-        <div id="counter-stage" class="page-stage">
-          <div id="counter-label" class="page-label">Tap to count</div>
-          <div id="counter-digits" class="page-digits" aria-live="polite">0</div>
-          <button id="counter-tap" type="button" class="page-tap" aria-label="Count one"></button>
-          <div class="page-controls">
-            <button id="counter-dec-btn" type="button" class="page-btn page-btn-small" aria-label="Take one back">
-              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5.5 12h13" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" />
-              </svg>
-            </button>
-            <button id="counter-reset-btn" type="button" data-reset="counter" class="page-btn page-btn-small" aria-label="Reset count">
-              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      </section>
+      <button id="start-btn" type="button" class="start-btn">Start</button>
     </div>
 
     <button
