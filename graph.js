@@ -1,12 +1,12 @@
 /**
- * The page under the timer: a month or a year of time, as a calendar (calendar.js) or as a graph with a
+ * The main screen: a month or a year of time, as a calendar (calendar.js) or as a graph with a
  * line for each activity or anchor. The graph shows each day by itself, where a line breaks on a day
  * without any time, or running totals. Drag along it to read a day.
  */
 import { formatCumulative, getLocalDateKey } from './timer-core.js';
 import { buildBackup, readBackup, restoreLog } from './backup.js';
 import { drawTiles } from './calendar.js';
-import { largeTime, openDay } from './day.js';
+import { isDayOpen, largeTime, openDay } from './day.js';
 import { NONE, NOT_SORTED, activityColor, dayTotal, moveTime, pileOf, runsOf, seriesOf, setTime, spread, timeOn } from './activity-log.js';
 import {
   CHEVRONS,
@@ -47,8 +47,7 @@ const FOOT = 20; // room for the dates
 
 const $ = (id) => document.getElementById(id);
 const el = {
-  scroller: $('setup-view'),
-  page: $('graph'),
+  page: $('setup-view'),
   back: $('graph-back'),
   title: $('graph-title'),
   next: $('graph-next'),
@@ -72,8 +71,7 @@ let { byAnchor, kind } = readView();
 let alone = null; // the activity or anchor shown by itself
 let picked = null; // a day of the month, or a month of the year, from 0
 let pickTimeoutId = null;
-let isOpen = false;
-let whenClosed = () => {};
+let drawnOn = null; // the day it was when the screen was last drawn
 let lineUpId = null; // set while the tiles are on their way between the calendar and the graph
 
 function readView() {
@@ -351,6 +349,11 @@ function stopLiningUp() {
 
 /** `play`: draw the lines from left to right. */
 export function drawGraph(play = false) {
+  const today = getLocalDateKey();
+  if (today !== drawnOn && !isDayOpen()) {
+    drawnOn = today;
+    showThisMonth(); // a new day may be in a new month
+  }
   const period = readPeriod();
   const { list, all, dates, last } = period;
   if (!list.some(({ id }) => id === alone)) alone = null;
@@ -609,14 +612,22 @@ async function restoreBackup(file) {
 // OPENING, CLOSING AND TOUCHES
 // =========================================================
 
-export const isGraphOpen = () => isOpen;
-
-export function showGraph(show, smooth = true) {
-  el.scroller.scrollTo({
-    top: show ? el.scroller.clientHeight : 0,
-    behavior: smooth && !reducedMotion.matches ? 'smooth' : 'instant',
-  });
+/** Whether something other than the month as it opens is on screen, or on its way. */
+export function isBrowsing() {
+  const now = new Date();
+  return picked !== null || alone !== null || isYear || lineUpId !== null || year !== now.getFullYear() || month !== now.getMonth();
 }
+
+/** Puts today on screen, on the calendar. */
+export function showToday() {
+  stopLiningUp();
+  clearTimeout(pickTimeoutId);
+  showThisMonth();
+  kind = 'calendar';
+  drawGraph();
+}
+
+export const placeOfToday = () => placeOf(getLocalDateKey());
 
 function move(step) {
   stopLiningUp();
@@ -693,32 +704,7 @@ function openRow(event) {
   });
 }
 
-/** `onClose` runs whenever the timer's page is back. */
-export function startGraph(onClose) {
-  whenClosed = onClose;
-  showThisMonth();
-
-  // The swipe itself is the browser's own scrolling; this only notes which page it came to
-  el.scroller.addEventListener(
-    'scroll',
-    () => {
-      const now = el.scroller.scrollTop > el.scroller.clientHeight / 2;
-      if (now !== isOpen) {
-        isOpen = now;
-        clearTimeout(pickTimeoutId);
-        picked = null;
-        drawGraph(isOpen);
-      }
-      if (!isOpen && el.scroller.scrollTop < 1) {
-        showThisMonth();
-        drawGraph();
-        whenClosed();
-      }
-    },
-    { passive: true }
-  );
-  window.addEventListener('resize', () => showGraph(isOpen, false));
-  new ResizeObserver(() => drawGraph()).observe(el.picture);
+export function startGraph() {  new ResizeObserver(() => drawGraph()).observe(el.picture);
 
   const restoreInput = $('restore-input');
   el.more.addEventListener('click', (event) => {
@@ -734,7 +720,6 @@ export function startGraph(onClose) {
     if (file) restoreBackup(file).finally(() => (restoreInput.value = ''));
   });
   el.open.addEventListener('click', () => (isYear ? showMonth(picked) : showDay(readPeriod().dates[picked])));
-  $('graph-close').addEventListener('click', () => showGraph(false));
   el.back.addEventListener('click', () => move(-1));
   el.next.addEventListener('click', () => move(1));
   el.title.addEventListener('click', () => {
