@@ -565,6 +565,13 @@ body {
 #graph-more {
   margin-left: auto;
 }
+.graph-page .graph-change {
+  height: 44px;
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--accent);
+  font: 500 15px var(--font-ui);
+}
 .graph-switch svg {
   height: 15px;
 }
