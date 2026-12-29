@@ -4,7 +4,6 @@
  */
 
 export const STORAGE_KEY = 'standby_timer_state_v2';
-export const STOPWATCH_KEY = 'standby_stopwatch_state_v1';
 export const COUNTER_KEY = 'standby_counter_state_v1';
 export const PREFS_KEY = 'standby_prefs_v2';
 export const DAILY_KEY = 'standby_daily_total_v1';
@@ -77,15 +76,6 @@ export function readTimerState(saved) {
   if (saved.status === 'running') return Number.isFinite(saved.endTimeMs) ? saved : null;
   if (saved.status === 'paused') return isAmount(saved.remainingMs) ? saved : null;
   return saved.status === 'finished' || saved.status === 'idle' ? saved : null;
-}
-
-/**
- * Check a saved stopwatch before using it. Returns null when it can't be shown or resumed.
- */
-export function readStopwatchState(saved) {
-  if (!saved || !isAmount(saved.accumulatedMs)) return null;
-  if (saved.status === 'running') return Number.isFinite(saved.startedAtMs) ? saved : null;
-  return saved.status === 'paused' || saved.status === 'idle' ? saved : null;
 }
 
 /**
@@ -205,43 +195,4 @@ export function formatCumulative(totalMs) {
   const hours = Math.floor(totalMinutes / 60);
   const mins = totalMinutes % 60;
   return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
-}
-
-/**
- * Format elapsed milliseconds for Stopwatch display using floor-to-second semantics
- * so "0:00" holds for the first second and ticks cleanly to "0:01", "0:02", etc.
- */
-export function formatElapsed(elapsedMs) {
-  const clamped = Math.max(0, elapsedMs || 0);
-  const totalSeconds = Math.floor(clamped / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-
-  const pad = (n) => String(n).padStart(2, '0');
-
-  if (hours > 0) {
-    return {
-      text: `${hours}:${pad(minutes)}:${pad(seconds)}`,
-      hasHours: true,
-      totalSeconds,
-    };
-  }
-  return {
-    text: `${minutes}:${pad(seconds)}`,
-    hasHours: false,
-    totalSeconds,
-  };
-}
-
-/**
- * Resolve elapsed milliseconds from a persisted stopwatch state at `nowMs`.
- */
-export function getStopwatchElapsedMs(state, nowMs = Date.now()) {
-  if (!state || state.status === 'idle') return 0;
-  const base = Math.max(0, state.accumulatedMs ?? 0);
-  if (state.status === 'running' && typeof state.startedAtMs === 'number') {
-    return base + Math.max(0, nowMs - state.startedAtMs);
-  }
-  return base;
 }

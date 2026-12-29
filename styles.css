@@ -1,5 +1,5 @@
 /* =========================================================
-   StandBy: Classic OLED Timer, Stopwatch, and Counter.
+   StandBy: Classic OLED Timer and Counter.
    ========================================================= */
 
 :root {
@@ -132,7 +132,7 @@ body {
   pointer-events: none;
 }
 
-/* Top mode bar: Timer, Stopwatch, Counter */
+/* Top mode bar: Timer, Counter */
 .mode-bar {
   width: 100%;
   max-width: 340px;
@@ -372,14 +372,6 @@ body {
   gap: 20px;
 }
 
-.page-start {
-  width: min(80%, 300px);
-}
-/* Upright, Start is a word. .page-start keeps this ahead of .icon-svg, which comes later */
-.page-start .start-icon {
-  display: none;
-}
-
 .page-btn {
   appearance: none;
   -webkit-appearance: none;
@@ -410,7 +402,7 @@ body {
 }
 
 @media (orientation: landscape) {
-  /* On its side, the stopwatch and counter take the timer's layout: its two round buttons,
+  /* On its side, the counter takes the timer's layout: its two round buttons,
      the same size and in the same place, and the label at its size. --avail is the width
      left for the number beside the buttons. */
   .page-stage {
@@ -419,10 +411,6 @@ body {
     --round: clamp(86px, 29vh, 118px);
     --avail: calc(100vw - 2 * var(--edge-x) - 2 * var(--round) - 52px);
     --size: min(calc(var(--avail) / var(--n, 2) * 1.6), 62vh);
-  }
-  /* The stopwatch keeps one size from 0:00 to 59:59, so it doesn't shrink at ten minutes */
-  #stopwatch-stage {
-    --size: min(calc(var(--avail) / max(4.5, var(--n, 2)) * 1.6), 62vh);
   }
   .page-digits,
   .page-label {
@@ -446,23 +434,9 @@ body {
     bottom: calc(var(--edge-low) + clamp(12px, 3.8vh, 22px));
     gap: clamp(18px, 2.6vw, 24px);
   }
-  .page-btn,
-  .page-start {
+  .page-btn {
     width: var(--round);
     height: var(--round);
-  }
-  .page-start {
-    padding: 0;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .page-start .start-word {
-    display: none;
-  }
-  .page-start .start-icon {
-    display: block;
   }
   .setup-view.is-quiet .mode-pager {
     overflow-x: hidden;
