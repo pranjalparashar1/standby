@@ -5,13 +5,16 @@
 import { NONE } from './activity-log.js';
 
 const GAP = 5;
+const LINE = 8; // how wide a tile is in the row
 
 /**
  * Draws `items` ({ label, words, pile, isNow, isAhead }) into `box`, `columns` wide, after `lead` empty
  * places. All tiles share one scale, and `least` is the least time that fills one. `alone` is the
- * activity or anchor shown by itself.
+ * activity or anchor shown by itself. With `lineUp`, the tiles stand in a row in place of the calendar:
+ * { x, top, height } gives the middle of each, and their top and height.
  */
-export function drawTiles(box, items, { columns, lead, least, alone }) {
+export function drawTiles(box, items, { columns, lead, least, alone, lineUp = null }) {
+  box.classList.toggle('is-lined', lineUp !== null);
   const { clientWidth, clientHeight } = box;
   if (clientWidth < 60 || clientHeight < 60) return;
   const rows = Math.ceil((lead + items.length) / columns);
@@ -39,7 +42,10 @@ export function drawTiles(box, items, { columns, lead, least, alone }) {
     tile.setAttribute('aria-label', item.words);
     tile.style.width = `${width}px`;
     tile.style.height = `${height}px`;
-    tile.style.transform = `translate(${column * (width + GAP)}px, ${row * (height + GAP)}px)`;
+    tile.style.transform = lineUp
+      ? `translate(${lineUp.x(i) - LINE / 2}px, ${lineUp.top}px) scale(${LINE / width}, ${lineUp.height / height})`
+      : `translate(${column * (width + GAP)}px, ${row * (height + GAP)}px)`;
+    tile.style.transitionDelay = `${((lineUp ? i : items.length - i) / items.length) * 150}ms`; // one after another
     label.textContent = item.label;
 
     while (fill.children.length > item.pile.length) fill.lastChild.remove();
