@@ -6,7 +6,11 @@
  *   activities: [{ id, name, anchors: ['P1', ...] }],
  *   on: id,                                                 // what the next timer counts for
  *   days: { '2026-12-29': { activityId: ms, none: ms } },   // none: time without an activity
+ *   runs: [[start, length, activityId], ...],               // when the timer ran, in whole seconds
  * }
+ *
+ * `days` is what counts and what is shown. `runs` is only kept, for views to come: it can't be filled
+ * in later, and correcting a day by hand leaves it as it was.
  */
 import { getLocalDateKey } from './timer-core.js';
 
@@ -43,7 +47,7 @@ const isAnchor = (value) => ANCHORS.some(({ id }) => id === value);
  * Goals from v1.13.0 and v1.14.0 come in as activities without an anchor.
  */
 export function readLog(saved) {
-  const log = { activities: [], on: NONE, days: {} };
+  const log = { activities: [], on: NONE, days: {}, runs: [] };
   const list = saved?.activities ?? saved?.goals;
   for (const activity of Array.isArray(list) ? list : []) {
     if (typeof activity?.id !== 'string' || typeof activity.name !== 'string') continue;
@@ -56,6 +60,9 @@ export function readLog(saved) {
     for (const [id, ms] of Object.entries(times ?? {})) {
       if (isAmount(ms)) addTo(log, date, findActivity(log, id) ? id : NONE, ms);
     }
+  }
+  for (const [start, length, id] of Array.isArray(saved?.runs) ? saved.runs.filter(Array.isArray) : []) {
+    if (isAmount(start) && isAmount(length)) log.runs.push([start, length, findActivity(log, id) ? id : NONE]);
   }
   return log;
 }
@@ -77,6 +84,8 @@ function addTo(log, date, id, ms) {
 /** Add one unbroken stretch of time that ended at `endedAtMs`. Each day gets the part that fell on it. */
 export function addTime(log, activityId, elapsedMs, endedAtMs) {
   const id = findActivity(log, activityId) ? activityId : NONE;
+  const seconds = Math.round(elapsedMs / 1000);
+  if (seconds > 0) log.runs.push([Math.round((endedAtMs - elapsedMs) / 1000), seconds, id]);
   let endMs = endedAtMs;
   let leftMs = Math.round(elapsedMs);
   while (leftMs > 0) {
@@ -116,6 +125,7 @@ export function deleteActivity(log, id) {
     day[NONE] = (day[NONE] ?? 0) + day[id];
     delete day[id];
   }
+  for (const run of log.runs) if (run[2] === id) run[2] = NONE;
   if (log.on === id) log.on = log.activities[0]?.id ?? NONE;
 }
 
