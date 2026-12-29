@@ -563,15 +563,9 @@ body {
   margin-left: -6px;
 }
 .graph-switch svg {
-  width: 15px;
   height: 15px;
 }
 
-@media (max-width: 350px), (orientation: landscape) and (max-width: 700px) {
-  .graph-switch svg {
-    display: none;
-  }
-}
 @media (orientation: landscape) and (max-width: 700px) {
   .graph-page .graph-title {
     font-size: 17px;
