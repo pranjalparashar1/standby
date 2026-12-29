@@ -8,6 +8,7 @@ import {
   deleteActivity,
   logFromDaily,
   moveTime,
+  pileOf,
   readLog,
   runsOf,
   saveActivity,
@@ -180,4 +181,21 @@ test('1.20.0: time moves to another activity, in part or whole, and the day keep
   assert.deepEqual(log.runs.map((run) => run[2]), ['a', 'a']);
   moveTime(log, ['2026-12-29'], 'a', 'a');
   assert.equal(dayTotal(log, '2026-12-29'), 126 * MIN + 20_000);
+});
+
+test('1.22.0: a pile on the calendar is as tall as the time there was, by activity and by anchor', () => {
+  const day = '2026-12-29';
+  const log = readLog({
+    activities: [
+      { id: 'a', name: 'Study', anchors: ['P3'] },
+      { id: 'b', name: 'Reading', anchors: ['P1', 'P3'] },
+      { id: 'c', name: 'Nap', anchors: [] },
+    ],
+    days: { [day]: { a: 30 * MIN, b: 20 * MIN, c: 5 * MIN, none: 10 * MIN }, '2026-12-28': { b: 10 * MIN } },
+  });
+  const pile = (dates, byAnchor) => pileOf(log, dates, byAnchor).map(({ id, ms }) => [id, ms / MIN]);
+  assert.deepEqual(pile([day], false), [['b', 20], ['a', 30], ['c', 5], ['none', 10]]);
+  assert.deepEqual(pile([day], true), [['P1', 10], ['P3', 40], ['none', 15]]); // shared time is split
+  assert.deepEqual(pile(['2026-12-28', day], false)[0], ['b', 30]);
+  assert.deepEqual(pile(['2026-12-01'], true), []);
 });
