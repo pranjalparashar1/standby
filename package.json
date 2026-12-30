@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "check": "node dev/check.mjs",
+    "touch": "node dev/touch.mjs",
+    "start": "node dev/start.mjs",
     "test": "node --test tests/*.test.mjs"
   }
 }
