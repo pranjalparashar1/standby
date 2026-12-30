@@ -43,6 +43,7 @@ The mockups the owner chose from on 2026-12-29 (Scale's graph and running totals
 ## Changelog
 The newest changes, newest first. Older ones are in [`docs/Changelog.md`](docs/Changelog.md), which nobody has to read before starting.
 
+- **2026-12-30**: **Safari's engine by one command.** `npm run safari` goes through the main steps in WebKitGTK and keeps a picture of each; errors of the page fail it. Installing WebKit takes 11 seconds and the command says how. It is Safari's engine, not an iPhone.
 - **2026-12-30**: **Before and after pictures of every screen, by one command.** `npm run look` opens the version on main and yours on two pretended phones, and says which screens changed and where. Two runs of the same files give the same pictures to the pixel, so "same" can be trusted: a change you did not mean shows up. A new screen is one line in `dev/app.mjs`.
 - **2026-12-30**: **One command checks everything, touch included.** `npm run check` takes about 8 seconds: scripts, unit tests, names and versions, and 9 flows by a real finger in Chromium, side by side (`dev/app.mjs`): the timer, its time, the activities, the swipe, the calendar, the graphs, a day with Undo, offline. Until now such tests were written anew for every change and kept outside the repo. GitHub runs the same command on a pull request.
 - **2026-12-30**: **Older changes have their own file.** 63 of the 71 entries of the Changelog moved, word for word, to `docs/Changelog.md`, which takes this file from 56 to 21 KB. It is read in full before every piece of work.
