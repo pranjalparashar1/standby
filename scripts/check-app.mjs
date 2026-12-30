@@ -36,11 +36,6 @@ for (const file of new Set([...needed, ...shell])) {
   if (!fs.existsSync(file)) errors.push(`${file} is missing`);
 }
 
-const deployed = read('.github/workflows/pages.yml');
-for (const file of new Set(needed)) {
-  if (!file.startsWith('icons/') && !deployed.includes(` ${file} `)) errors.push(`pages.yml does not deploy ${file}`);
-}
-
 // 2. One version everywhere
 const { version } = JSON.parse(read('package.json'));
 const progress = read('PROGRESS.md');

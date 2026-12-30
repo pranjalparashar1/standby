@@ -7,6 +7,7 @@
 | `npm run look` | Pictures of every screen, before (main) and after (your files), and which ones changed, with the changed parts in red: `.tmp/look/changes.png`. `-- calendar` for some of them, `-- --size 375x667` for another phone, `-- --against v1.200.0` for an older version, `-- --all` for a sheet of every screen. | 9 s |
 | `npm run safari` | The app's main steps in WebKit, Safari's engine, with a picture of each in `.tmp/safari/`. For anything a Chromium pass can hide: new CSS, animations, layout. | 10 s |
 | `npm run bump -- fix "Title." "What changed."` | The next version (`fix` or `new`), written everywhere it stands, with its Changelog entry. `--check "..."` adds something for the owner to try. | 1 s |
+| `npm run live` | Is the app that is online whole, and does it work? Every file, then the touch flows on the live address. GitHub runs it after every deploy: a red "live" means revert or fix at once. | 11 s |
 
 While you change something, run the flow it touches. Before the pull request, run `check` once, and `look` if anything on the screen could have moved.
 

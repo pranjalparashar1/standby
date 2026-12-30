@@ -15,37 +15,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test-and-stage:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 20
-
-      - name: Run unit tests
-        run: node --test tests/*.test.mjs
-
-      - name: Check files, offline list and version
-        run: node scripts/check-app.mjs
-
-      - name: Stage static site
-        run: |
-          mkdir -p _site/icons
-          cp index.html styles.css app.js timer-core.js activity-log.js activities.js graph.js calendar.js day.js backup.js developer.js dev-mode.js debug-log.js manifest.webmanifest sw.js _site/
-          cp icons/* _site/icons/
-          # Stamp this deploy into sw.js so installed copies see a new version and update themselves
-          sed -i "s/__BUILD__/${GITHUB_SHA::12}/" _site/sw.js
-          grep -q "${GITHUB_SHA::12}" _site/sw.js
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+          node-version: 22
+      # The touch flows ran on the pull request, and run again on the live app below
+      - run: npm run check -- fast
+      # Every file that ships, found by looking (dev/build.mjs), stamped with the commit
+      - run: npm run build -- _site "$GITHUB_SHA"
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
@@ -54,8 +35,20 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: test-and-stage
+    needs: build
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Red here means that the app is online and something in it doesn't work: revert, or fix at once
+  live:
+    runs-on: ubuntu-latest
+    needs: deploy
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-audit --no-fund playwright-core@1.63.0
+      - run: npm run live -- "$GITHUB_SHA"
