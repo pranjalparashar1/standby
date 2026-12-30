@@ -6,6 +6,7 @@
   "scripts": {
     "check": "node dev/check.mjs",
     "touch": "node dev/touch.mjs",
+    "look": "node dev/look.mjs",
     "start": "node dev/start.mjs",
     "test": "node --test tests/*.test.mjs"
   }
