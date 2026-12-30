@@ -1,27 +1,35 @@
 name: CI
 
+# Pull requests only: what reaches main was checked here, and pages.yml checks it once more before it goes online
 on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # the version check compares with main
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 20
-
-      - name: Run unit tests
-        run: node --test tests/*.test.mjs
-
-      - name: Check files, offline list and version
-        run: node scripts/check-app.mjs
+          node-version: 22
+      # Its browser is the Chrome that GitHub's machine already has
+      - run: npm install --no-save --no-audit --no-fund playwright-core@1.63.0
+      - run: npm run check
         env:
           BASE: origin/${{ github.base_ref }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pictures-of-what-failed
+          path: .tmp/touch
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
