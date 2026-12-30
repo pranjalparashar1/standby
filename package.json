@@ -10,6 +10,8 @@
     "safari": "node dev/safari.mjs",
     "start": "node dev/start.mjs",
     "bump": "node dev/bump.mjs",
+    "build": "node dev/build.mjs",
+    "live": "node dev/live.mjs",
     "test": "node --test tests/*.test.mjs"
   }
 }
