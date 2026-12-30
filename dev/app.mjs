@@ -140,14 +140,15 @@ export const flows = [
   } },
 ];
 
-const running = async (p) => { await start(p, 25); await p.tap('#pause-btn'); };
+// Paused, so that the picture is the same every time
+const paused = { ...seed(), standby_timer_state_v2: { status: 'paused', durationMs: 25 * MINUTE, remainingMs: 14 * MINUTE, loggedMs: 11 * MINUTE, endTimeMs: null, pausedAtMs: Date.parse(`${NOW}+05:30`), activityId: 'study' } };
 // What `npm run look` compares: a name, what the phone starts with, and how to get there
 export const screens = [
   { name: 'timer' },
   { name: 'timer-sideways', phone: { w: 852, h: 393 } },
   { name: 'activities', async go(p) { await p.tap('#activity-btn'); await p.wait(400); } },
-  { name: 'running', go: running },
-  { name: 'running-sideways', phone: { w: 852, h: 393 }, go: running },
+  { name: 'paused', phone: { storage: paused } },
+  { name: 'paused-sideways', phone: { w: 852, h: 393, storage: paused } },
   { name: 'calendar', go: calendar },
   { name: 'calendar-sideways', phone: { w: 852, h: 393 }, go: calendar },
   { name: 'calendar-menu', async go(p) { await calendar(p); await p.tap('#graph-more'); await p.wait(400); } },
